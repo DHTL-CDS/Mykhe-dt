@@ -215,7 +215,7 @@
 </style>
 </head>
 <body>
-<div id="man-tai"><img src="logo_dhtl.png?v=7" alt=""><b>DIGITAL TWIN BỜ BIỂN MỸ KHÊ</b><span>Trường Đại học Thủy lợi</span><form id="dang-nhap" onsubmit="return dangNhap(event)" autocomplete="on">
+<div id="man-tai"><img src="logo_dhtl.png?v=8" alt=""><b>DIGITAL TWIN BỜ BIỂN MỸ KHÊ</b><span>Trường Đại học Thủy lợi</span><form id="dang-nhap" onsubmit="return dangNhap(event)" autocomplete="on">
     <input id="dn-u" type="text" placeholder="Tài khoản" autocomplete="username" autocapitalize="none" spellcheck="false">
     <input id="dn-p" type="password" placeholder="Mật khẩu" autocomplete="current-password">
     <button type="submit">Đăng nhập</button>
@@ -250,7 +250,7 @@
 <div id="nhan3d"></div>
 
 <div id="top-bar">
-  <a class="ve-trang-chu" href="#" onclick="return veDau()" title="Về màn hình mở đầu"><img class="logo-dhtl" src="logo_dhtl.png?v=7" alt="Về màn hình mở đầu"></a>
+  <a class="ve-trang-chu" href="#" onclick="return veDau()" title="Về màn hình mở đầu"><img class="logo-dhtl" src="logo_dhtl.png?v=8" alt="Về màn hình mở đầu"></a>
   <button class="mode-btn" id="btn-present" onclick="batTrinhChieu()" style="background:linear-gradient(90deg,#f59e0b,#ef4444);color:#fff;font-weight:700">▶ Trình chiếu</button>
   <span class="t" id="scen-title">Dòng rip ngày 15/03/2026</span>
   <span class="a" id="scen-alert" style="background:#ef4444;">MINH HOẠ · NGUY HIỂM CAO</span>
@@ -437,17 +437,17 @@
   <button data-ngan="panel-mini" onclick="moNgan('panel-mini')"><i>🗺</i>Bản đồ</button>
   <button onclick="doiGio()"><i>🌅</i><span id="mb-gio">Ban ngày</span></button>
 </div>
-<div id="phien-ban">v7 · 09/12/2026 · Ảnh nền: Esri World Imagery</div>
+<div id="phien-ban">v8 · 09/12/2026 · Ảnh nền: Esri World Imagery</div>
 
-<script src="mykhe_twin_data.js?v=7"></script>
-<script src="mykhe_blender_assets.js?v=7"></script>
+<script src="mykhe_twin_data.js?v=8"></script>
+<script src="mykhe_blender_assets.js?v=8"></script>
 <script src="https://unpkg.com/three@0.146.0/build/three.min.js"></script>
 <script src="https://unpkg.com/three@0.146.0/examples/js/controls/OrbitControls.js"></script>
 <script src="https://unpkg.com/three@0.146.0/examples/js/loaders/GLTFLoader.js"></script>
 <script>
 (function() {
   const D = window.MYKHE_DT6, A = window.MYKHE_ASSETS6;
-  A.uav4k_uri = 'sat_core_z19.jpg?v=7'; A.wide_uri = 'sat_wide_z17.jpg?v=7';
+  A.uav4k_uri = 'sat_core_z19.jpg?v=8'; A.wide_uri = 'sat_wide_z17.jpg?v=8';
   const MQ = '(max-width: 820px), (pointer: coarse) and (max-height: 520px)';
   const MOBI = window.matchMedia(MQ).matches, NHE = MOBI || /[?&]q=thap/.test(location.search);
   document.body.classList.toggle('mobi', MOBI);
@@ -605,6 +605,34 @@
   );
   widePlane.rotation.x = -Math.PI / 2; widePlane.position.set(M.wide.cx, -0.35, M.wide.cz);
   scene.add(widePlane);
+  widePlane.renderOrder = -2;
+  if (!NHE) {
+    // E 551862–552872, N 1774800–1776800 (VN-2000) → toạ độ cảnh: x = E − E_mid, z = −(N − N_mid)
+    const cE0 = 551862, cE1 = 552872, cN0 = 1774800, cN1 = 1776800;
+    const cityPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(cE1 - cE0, cN1 - cN0),
+      new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false,
+        uniforms: { uTint: tintU, uMap: { value: loadCrispTex('sat_city_z19.jpg?v=8') }, uCW: { value: 0.5 * W - 6.0 }, uCH: { value: 0.5 * H - 6.0 } },
+        vertexShader: `varying vec2 vUv; varying vec3 vW; void main(){ vUv=uv; vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+        fragmentShader: `
+          uniform vec3 uTint; uniform sampler2D uMap; uniform float uCW, uCH; varying vec2 vUv; varying vec3 vW;
+          void main(){
+            float inX = smoothstep(uCW - 32.0, uCW + 18.0, abs(vW.x));
+            float inZ = smoothstep(uCH - 32.0, uCH + 18.0, abs(vW.z));
+            float coreMask = max(inX, inZ);
+            if (coreMask < 0.01) discard;
+            float fx = smoothstep(0.0, 0.07, vUv.x);
+            float fy = smoothstep(0.0, 0.04, vUv.y) * smoothstep(1.0, 0.96, vUv.y);
+            gl_FragColor = vec4(texture2D(uMap, vUv).rgb * uTint, fx * fy * coreMask);
+          }`
+      })
+    );
+    cityPlane.rotation.x = -Math.PI / 2;
+    cityPlane.position.set(0.5 * (cE0 + cE1) - M.E_mid, -0.30, -(0.5 * (cN0 + cN1) - M.N_mid));
+    cityPlane.renderOrder = -1;
+    scene.add(cityPlane);
+  }
 
   // 1b. LÕI ĐỊA HÌNH 3D FULL-RES 4 m (250 × 450 = 112.500 ĐỈNH!) — HỖ TRỢ CHUYỂN ĐỔI ĐỊA HÌNH 01/2025 ↔ 05/2024!
   const terGeo = new THREE.BufferGeometry();
@@ -653,9 +681,34 @@
     for (let i = 0; i < len; i++) u8[i] = bin.charCodeAt(i);
     return u8.buffer;
   }
+  // Vẽ ô cửa sổ theo tầng lên các mặt tường (thủ tục, theo toạ độ thật: tầng 3,3 m, bước cửa 2,8 m)
+  function veMatDung(m) {
+    if (!m || !/^Wall_|^Glass_|^Podium_/.test(m.name || '')) return;
+    const kinh = /^Glass_/.test(m.name) ? 1.0 : 0.0;
+    m.onBeforeCompile = sh => {
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vWn;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz; vWn = normalize(mat3(modelMatrix) * objectNormal);');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vWn;')
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          if (abs(vWn.y) < 0.5) {
+            float u = (vWp.x * vWn.z - vWp.z * vWn.x) / 2.8, v = vWp.y / 3.3;
+            float fu = fract(u), fv = fract(v);
+            float win = smoothstep(0.14, 0.20, fu) * smoothstep(0.86, 0.80, fu) * smoothstep(0.26, 0.32, fv) * smoothstep(0.84, 0.78, fv);
+            float rnd = fract(sin(dot(floor(vec2(u, v)), vec2(12.9898, 78.233))) * 43758.5453);
+            vec3 glass = mix(vec3(0.10, 0.17, 0.25), vec3(0.24, 0.36, 0.48), rnd);
+            float band = smoothstep(0.0, 0.05, fv) * smoothstep(0.10, 0.05, fv);
+            ${kinh > 0.5 ? 'diffuseColor.rgb = mix(diffuseColor.rgb * (0.85 + 0.3 * rnd), vec3(0.78, 0.82, 0.86), max(band, 1.0 - smoothstep(0.0, 0.04, fu)) * 0.8);'
+                         : 'diffuseColor.rgb = mix(diffuseColor.rgb, glass, win * 0.9); diffuseColor.rgb *= 1.0 - 0.18 * band;'}
+          }`);
+    };
+    m.customProgramCacheKey = () => 'mk-matdung-' + kinh;
+    m.needsUpdate = true;
+  }
   const gltfLoader = new THREE.GLTFLoader();
   gltfLoader.parse(b64ToBuf(A.city_glb_b64), "", gltf => {
-    gltf.scene.traverse(ch => { if (ch.isMesh) { ch.castShadow = true; ch.receiveShadow = true; } });
+    gltf.scene.traverse(ch => { if (ch.isMesh) { ch.castShadow = true; ch.receiveShadow = true; [].concat(ch.material).forEach(veMatDung); } });
     bldgGroup.add(gltf.scene);
   }, err => console.error("GLB City err:", err));
   gltfLoader.parse(b64ToBuf(A.props_glb_b64), "", gltf => {
@@ -1351,7 +1404,7 @@
   // máy còn giữ bản cũ thì tự chuyển sang bản mới nhất
   fetch('phien_ban.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => {
     const cur = (location.search.match(/[?&]v=(\d+)/) || [])[1];
-    if (j.v > 7 && String(j.v) !== cur) location.replace(location.pathname + '?v=' + j.v);
+    if (j.v > 8 && String(j.v) !== cur) location.replace(location.pathname + '?v=' + j.v);
   }).catch(() => {});
   if (NHE) { document.getElementById('sl-count').value = streakCount; document.getElementById('o-count').textContent = streakCount; }
 
@@ -1495,14 +1548,14 @@
 </script>
 <div id="nhanTinCay" onclick="this.classList.toggle('mo')"><span class="tc-ngan">Trình diễn nghiên cứu · mô phỏng minh hoạ · ⓘ</span><span class="tc-day">Bản trình diễn nghiên cứu · Đới sóng đổ (cách bờ 0–200 m) chưa có số đo đáy: địa hình ở dải này là nội suy · Trường dòng/sóng là mô phỏng minh hoạ, chưa kiểm định độc lập · Không thay thế cảnh báo chính thức</span></div>
 <div id="pres-ui">
-  <div id="pres-logo"><img src="logo_dhtl.png?v=7" alt=""><div><b>DIGITAL TWIN BỜ BIỂN MỸ KHÊ</b><br>Trường Đại học Thủy lợi · Đà Nẵng</div></div>
+  <div id="pres-logo"><img src="logo_dhtl.png?v=8" alt=""><div><b>DIGITAL TWIN BỜ BIỂN MỸ KHÊ</b><br>Trường Đại học Thủy lợi · Đà Nẵng</div></div>
   <div id="pres-ctl">
     <button onclick="presBuoc(-1)" title="Cảnh trước">◀</button>
     <button id="pres-pause" onclick="presDung()" title="Tạm dừng / tiếp tục">⏸</button>
     <button onclick="presBuoc(1)" title="Cảnh sau">▶</button>
     <button id="pres-exit" onclick="tatTrinhChieu()">✕ Thoát</button>
   </div>
-  <div id="pres-intro" class="an"><img src="logo_dhtl.png?v=7" alt=""><b>DIGITAL TWIN BỜ BIỂN MỸ KHÊ</b><span>Trường Đại học Thủy lợi</span></div>
+  <div id="pres-intro" class="an"><img src="logo_dhtl.png?v=8" alt=""><b>DIGITAL TWIN BỜ BIỂN MỸ KHÊ</b><span>Trường Đại học Thủy lợi</span></div>
   <div id="pres-cap"></div>
   <div id="pres-note">Bản trình diễn nghiên cứu · đới sóng đổ 0–200 m là địa hình nội suy · trường dòng/sóng là mô phỏng minh hoạ</div>
 </div>
