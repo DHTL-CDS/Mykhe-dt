@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta name="robots" content="noindex,nofollow">
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Digital Twin bờ biển Mỹ Khê — Đà Nẵng</title>
+<style>
+  :root { --panel: rgba(11, 19, 34, 0.90); --border: rgba(148,163,184,0.26); --text: #f1f5f9; --muted: #94a3b8; --cyan: #38bdf8; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Segoe UI", system-ui, sans-serif; background: #0c1729; color: var(--text); overflow: hidden; user-select: none; }
+  #khung3d { position: fixed; inset: 0; }
+  #nhan3d { position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
+  .pill3d {
+    position: absolute; transform: translate(-50%, -50%);
+    background: rgba(11, 19, 34, 0.84); backdrop-filter: blur(6px);
+    border: 1px solid rgba(148,163,184,0.42); color: #f8fafc;
+    font-size: 10.5px; font-weight: 600; padding: 2.5px 8px; border-radius: 999px; white-space: nowrap;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.45);
+  }
+  .pill-site { border-color: #facc15; color: #fef08a; background: rgba(113,63,18,0.90); }
+  .pill-cusp { font-size: 9.7px; padding: 2px 6px; border-color: rgba(245,158,11,0.65); color: #fde68a; background: rgba(69,26,3,0.82); }
+  .pill-sta  { border-color: #38bdf8; color: #e0f2fe; background: rgba(12, 74, 110, 0.86); }
+  .pill-vg   { font-size: 9.5px; padding: 1.5px 6px; border-color: #34d399; color: #d1fae5; background: rgba(6,78,59,0.84); }
+
+  .card { position: fixed; z-index: 20; background: var(--panel); backdrop-filter: blur(14px); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 14px 36px rgba(0,0,0,0.52); }
+  .card-hdr { display: flex; align-items: center; justify-content: space-between; padding: 7px 11px; border-bottom: 1px solid rgba(148,163,184,0.16); font-size: 12.2px; font-weight: 700; color: #f8fafc; }
+  .win-btn { width: 22px; height: 22px; border-radius: 6px; border: 1px solid var(--border); background: rgba(30,41,59,0.78); color: #cbd5e1; cursor: pointer; }
+  .card-body { padding: 8px 11px; font-size: 11.5px; }
+  .collapsed .card-body { display: none; }
+
+  #top-bar {
+    position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 25;
+    display: flex; align-items: center; gap: 8px; padding: 5px 13px;
+    background: rgba(11, 19, 34, 0.92); backdrop-filter: blur(12px); border: 1px solid var(--border); border-radius: 999px;
+    max-width: 97vw;
+  }
+  #top-bar .t { font-size: 11.8px; font-weight: 700; color: #f8fafc; white-space: nowrap; }
+  #top-bar .a { font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 999px; color: #fff; white-space: nowrap; }
+  .mode-btn { border: 1px solid var(--border); background: rgba(30,41,59,0.85); color: #e2e8f0; border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .mode-btn.active { background: #2563eb; border-color: #60a5fa; color: #fff; }
+  .mode-btn.warn { background: #b45309; border-color: #f59e0b; color: #fff; }
+
+  /* La ban xoay dong (phuc vu ca 3D lan 2D xoay tu do!) */
+  #compass-box {
+    position: fixed; top: 58px; left: 312px; z-index: 22;
+    display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px;
+    background: rgba(11,19,34,0.88); backdrop-filter: blur(10px); border: 1px solid var(--border); border-radius: 999px;
+  }
+  #compass-dial {
+    width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid #38bdf8;
+    background: radial-gradient(circle, rgba(30,58,138,0.5), rgba(15,23,42,0.95));
+    position: relative; cursor: pointer; display: flex; align-items: center; justify-content: center;
+  }
+  #compass-needle { width: 100%; height: 100%; position: absolute; transition: transform 0.05s linear; }
+  #compass-needle::before {
+    content: "B"; position: absolute; top: 2px; left: 50%; transform: translateX(-50%);
+    font-size: 9px; font-weight: 800; color: #f87171;
+  }
+  #compass-needle::after {
+    content: ""; position: absolute; bottom: 5px; left: 50%; transform: translateX(-50%);
+    width: 2px; height: 11px; background: linear-gradient(to top, #94a3b8, #ef4444); border-radius: 2px;
+  }
+
+  #panel-point { top: 58px; left: 12px; width: 292px; max-height: calc(100vh - 285px); overflow-y: auto; }
+  .pt-sub { font-size: 10.4px; color: var(--muted); margin-bottom: 5px; line-height: 1.35; }
+  .pt-desc { font-size: 10.4px; color: #bae6fd; background: rgba(14,116,144,0.22); border: 1px solid rgba(56,189,248,0.32); border-radius: 7px; padding: 5px 7px; margin-bottom: 7px; line-height: 1.34; }
+  .pt-row { display: flex; justify-content: space-between; align-items: center; padding: 3px 0; border-bottom: 1px dashed rgba(148,163,184,0.13); }
+  .pt-row .k { color: #cbd5e1; }
+  .pt-row .v { font-weight: 600; color: #f8fafc; display: flex; align-items: center; gap: 4px; }
+  .badge { font-size: 8.8px; font-weight: 700; padding: 1px 4px; border-radius: 4px; border: 1px solid; }
+  .b-mod { color: #93c5fd; border-color: rgba(59,130,246,0.55); background: rgba(30,58,138,0.48); }
+  .b-do  { color: #fde68a; border-color: rgba(245,158,11,0.55); background: rgba(120,53,15,0.45); }
+  .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 5px; }
+  .ui-btn { border: 1px solid var(--border); background: rgba(30,41,59,0.85); color: #e2e8f0; border-radius: 7px; padding: 5px 7px; font-size: 11px; cursor: pointer; font-weight: 500; }
+  .ui-btn:hover { border-color: var(--cyan); background: rgba(30,58,138,0.65); }
+  .ui-btn.active { background: #2563eb; border-color: #60a5fa; color: #fff; font-weight: 600; }
+
+  /* BAN DO CON (MINIMAP 3,6 x 4,4 km) — goc duoi ben trai */
+  #panel-mini { bottom: 62px; left: 12px; width: 200px; }
+  #cv-mini { width: 176px; height: 186px; border-radius: 7px; border: 1px solid rgba(56,189,248,0.45); cursor: crosshair; display: block; }
+
+  #panel-disp { top: 58px; right: 12px; width: 312px; max-height: calc(100vh - 125px); overflow-y: auto; }
+  .disp-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 4.5px 0; }
+  .disp-row select { flex: 1; background: rgba(15,23,42,0.95); color: #f8fafc; border: 1px solid var(--border); border-radius: 6px; padding: 4.5px 6px; font-size: 11.1px; }
+  .sl-grid { display: grid; grid-template-columns: 66px 1fr 42px; align-items: center; gap: 5px; margin: 3px 0; font-size: 11px; color: #cbd5e1; }
+  input[type=range] { width: 100%; accent-color: #3b82f6; cursor: pointer; }
+  .tod-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 4px; }
+  .tod-btn { padding: 4px 2px; font-size: 10.6px; text-align: center; }
+  .chk-list { margin-top: 6px; display: grid; grid-template-columns: 1fr 1fr; gap: 3.5px 6px; font-size: 10.8px; }
+  .chk-list label { cursor: pointer; display: flex; align-items: center; gap: 4px; }
+  .cbar-box { margin-top: 6px; padding: 4.5px 7px; background: rgba(15,23,42,0.75); border: 1px solid rgba(148,163,184,0.18); border-radius: 7px; }
+  .cbar-grad { height: 8px; border-radius: 4px; margin: 3px 0 2px; }
+  .cbar-ticks { display: flex; justify-content: space-between; font-size: 9.8px; color: #cbd5e1; }
+
+  #dock {
+    position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 25;
+    display: flex; align-items: center; gap: 4px; padding: 5px 10px;
+    background: rgba(11, 19, 34, 0.94); backdrop-filter: blur(14px); border: 1px solid var(--border); border-radius: 999px;
+    max-width: 97vw; overflow-x: auto;
+  }
+  .dock-btn { border: 1px solid transparent; background: transparent; color: #cbd5e1; padding: 5px 8.5px; border-radius: 999px; font-size: 11.1px; cursor: pointer; font-weight: 600; white-space: nowrap; }
+  .dock-btn:hover { background: rgba(51,65,85,0.68); color: #fff; }
+  .dock-btn.active { background: #2563eb; color: #fff; }
+  .dock-sep { width: 1px; height: 18px; background: rgba(148,163,184,0.28); margin: 0 2px; }
+
+  #modal-transect { bottom: 62px; left: 50%; transform: translateX(-50%); width: 640px; max-width: 94vw; z-index: 30; display: none; }
+  #modal-signals  { bottom: 62px; left: 50%; transform: translateX(-50%); width: 730px; max-width: 95vw; z-index: 30; display: none; }
+  canvas.chart { width: 100%; height: 198px; background: rgba(7,13,24,0.92); border-radius: 8px; border: 1px solid rgba(148,163,184,0.20); }
+  .sig-tabs { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
+</style>
+</head>
+<body>
+<div id="khung3d"></div>
+<div id="nhan3d"></div>
+
+<div id="top-bar">
+  <span class="t" id="scen-title">MỸ KHÊ DIGITAL TWIN — XBeach Eulerian</span>
+  <span class="a" id="scen-alert" style="background:#ef4444;">ĐỎ — NGUY HIỂM CAO</span>
+  <button class="mode-btn active" id="btn-water-top" onclick="toggleWaterTop()">💧 Tắt nước (Lộ địa hình)</button>
+  <button class="mode-btn active" id="btn-3d" onclick="setViewMode('3d')">3D Phối cảnh</button>
+  <button class="mode-btn" id="btn-2d" onclick="setViewMode('2d')">2D Xoay tự do</button>
+</div>
+
+<!-- LA BÀN & XOAY NHANH GÓC NHÌN 2D/3D -->
+<div id="compass-box" title="Bấm kim la bàn để đặt hướng Bắc lên trên">
+  <div id="compass-dial" onclick="setHeading(0)"><div id="compass-needle"></div></div>
+  <button class="ui-btn" style="padding:3px 7px; font-size:10.5px;" onclick="setHeading(0)">Bắc 0°</button>
+  <button class="ui-btn" style="padding:3px 7px; font-size:10.5px;" onclick="setHeading(80.3)">Ngang bờ</button>
+  <button class="ui-btn" style="padding:3px 7px; font-size:10.5px;" onclick="rotateStep(30)">↻ +30°</button>
+</div>
+
+<!-- BẢNG TRÁI: SỐ LIỆU ĐA MÔ HÌNH & ZOOM -->
+<div id="panel-point" class="card">
+  <div class="card-hdr"><span>Số liệu đa mô hình &amp; Zoom khu vực</span><button class="win-btn" onclick="toggleCard('panel-point')">−</button></div>
+  <div class="card-body">
+    <div class="btn-row" style="margin-top:0; margin-bottom:7px;">
+      <button class="ui-btn" onclick="flyTo('wide')">🗺 Toàn cảnh 4,4 km</button>
+      <button class="ui-btn" onclick="flyTo('site')">🎯 Lạch R6 (15/03)</button>
+      <button class="ui-btn" onclick="flyTo('stations')">📡 Trạm A–B–C</button>
+      <button class="ui-btn" onclick="flyTo('city')">🏙 Đô thị Blender 3D</button>
+    </div>
+    <div class="pt-desc" id="scen-desc">Lồng phổ SWAN (.sp2) + gió 8,5 m/s + WCI = 1 · mô phỏng minh hoạ, chưa kiểm định độc lập</div>
+    <div class="pt-sub" id="pt-coord">Di chuột lên bản đồ để đọc cao độ 4 m &amp; trường dòng.</div>
+    <div class="pt-row"><span class="k">Mực nước (WL)</span><span class="v"><span id="v-wl">+0,11 m</span><span class="badge b-mod" id="b-mod">XB</span></span></div>
+    <div class="pt-row"><span class="k">Độ sâu nước h</span><span class="v"><span id="v-h">--</span><span class="badge b-do">ĐO</span></span></div>
+    <div class="pt-row"><span class="k">Vận tốc dòng |U|</span><span class="v"><span id="v-sp">--</span><span class="badge b-mod" id="b-mod2">XB</span></span></div>
+    <div class="pt-row"><span class="k">Rip ngang bờ u_n</span><span class="v"><span id="v-uc">--</span><span class="badge b-mod" id="b-mod3">XB</span></span></div>
+    <div class="pt-row"><span class="k">Chiều cao sóng Hs</span><span class="v"><span id="v-hs">--</span><span class="badge b-mod">SÓNG</span></span></div>
+    <div class="pt-row"><span class="k">Biến đổi đáy Δz</span><span class="v"><span id="v-dz">--</span><span class="badge b-mod">MORPHO</span></span></div>
+    <div class="pt-row"><span class="k">Cao độ đáy z (01/25)</span><span class="v"><span id="v-z">--</span><span class="badge b-do">4 m</span></span></div>
+    <div class="pt-row"><span class="k">Nguồn địa hình</span><span class="v"><span id="v-src">--</span></span></div>
+    <div id="cut-hint" style="display:none; margin-top:6px; padding:5px 7px; background:rgba(37,99,235,0.28); border:1px solid #38bdf8; border-radius:6px; font-size:10.6px; color:#bae6fd;">
+      ✂ Chọn 2 điểm trên bản đồ hoặc bấm mặt cắt mẫu:
+      <div class="btn-row" style="margin-top:4px;">
+        <button class="ui-btn" onclick="cutPreset('r6_bay')">Lạch R6 (−68 m)</button>
+        <button class="ui-btn" onclick="cutPreset('h_horn')">Mũi răng cưa (+15 m)</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BẢN ĐỒ CON (MINIMAP 3,6 x 4,4 km — bấm nhảy nhanh tới mọi vị trí!) -->
+<div id="panel-mini" class="card">
+  <div class="card-hdr"><span>🗺 Bản đồ con (3,6×4,4 km)</span><button class="win-btn" onclick="toggleCard('panel-mini')">−</button></div>
+  <div class="card-body" style="padding:7px;">
+    <canvas id="cv-mini" width="176" height="186" title="Bấm vào vị trí bất kỳ để bay camera tới đó"></canvas>
+    <div style="font-size:9.6px; color:#94a3b8; margin-top:3px; text-align:center;">Bấm lên bản đồ con để di chuyển nhanh</div>
+  </div>
+</div>
+
+<!-- BẢNG PHẢI: ĐỊA HÌNH NỀN, MÔ HÌNH, LƯỚI 1:1 & THỜI TIẾT -->
+<div id="panel-disp" class="card">
+  <div class="card-hdr"><span>🎨 Địa hình · Mô hình · Lưới 1:1</span><button class="win-btn" onclick="toggleCard('panel-disp')">−</button></div>
+  <div class="card-body">
+    <div class="disp-row">
+      <span style="font-size:11px; color:#fde68a; width:58px; font-weight:600;">Địa hình</span>
+      <select id="sel-terrain">
+        <option value="uav4k">1. Ảnh bay chụp UAV 4K + Vệ tinh (hòa mượt)</option>
+        <option value="dem_t2">2. Địa hình đo 01/2025 (Đa tia + LiDAR + đồng mức)</option>
+        <option value="dem_t1">3. Địa hình đo 05/2024 (T1 — Trước gió mùa ĐB)</option>
+        <option value="dz_obs">4. Biến đổi địa hình thực đo 2 mùa (ΔZ_obs)</option>
+        <option value="sources">5. Bản đồ nguồn đo (Đa tia · LiDAR · UAV 5 cm)</option>
+      </select>
+    </div>
+    <div class="disp-row">
+      <span style="font-size:11px; color:#cbd5e1; width:58px;">Mô hình</span>
+      <select id="sel-scen">
+        <option value="XB_Eul_1503">1. XBeach Eulerian (ca 15/03/2026)</option>
+        <option value="XB_Lag_1503">2. XBeach Lagrangian (Phao trôi + Stokes)</option>
+        <option value="SWASH_Top_1503">3. SWASH 2 lớp — Tầng mặt L1 (3D)</option>
+        <option value="SWASH_Bot_1503">4. SWASH 2 lớp — Dòng ngầm Undertow L2</option>
+        <option value="SWAN_1503">5. SWAN 41.51 — Sóng 2D &amp; Lực bức xạ</option>
+        <option value="XB_NE_20h">6. Gió mùa ĐB — hình thái (minh hoạ)</option>
+        <option value="XB_Typhoon">7. Bão mạnh (Hs 4,2 m + Dâng +0,85 m)</option>
+        <option value="XB_SW_Fair">8. Gió mùa Tây Nam êm (Mùa hè)</option>
+      </select>
+    </div>
+    <div class="disp-row">
+      <span style="font-size:11px; color:#cbd5e1; width:58px;">Lớp nước</span>
+      <select id="sel-color">
+        <option value="speed">Tốc độ dòng chảy |U| (YlGnBu–Vàng)</option>
+        <option value="rip">Dòng rip ngang bờ u_n (Đỏ ra / Xanh vào)</option>
+        <option value="hs">Chiều cao sóng có nghĩa Hs (m)</option>
+        <option value="morpho">Biến đổi đáy mô phỏng Δz (XBeach Morpho)</option>
+        <option value="depth">Độ sâu nước đo thật h (Đa tia)</option>
+        <option value="natural">Mặt nước đại dương thật + bọt sóng vỡ</option>
+      </select>
+    </div>
+    <div class="disp-row">
+      <span style="font-size:11px; color:#cbd5e1; width:58px;">Lưới 1:1</span>
+      <select id="sel-mesh">
+        <option value="none">Tắt lưới tính</option>
+        <option value="xbeach">Lưới XBeach THẬT 1:1 (Δx = 3–8 m, Δy = 6,5 m)</option>
+        <option value="swash">Lưới SWASH THẬT 1:1 (Δx = 3 m, Δy = 5 m)</option>
+        <option value="swan">Lưới SWAN THẬT 1:1 (8 × 8 m + biên 3,6 km)</option>
+        <option value="all">Cả 3 khung biên lồng ghép (SWAN–XB–SWASH)</option>
+      </select>
+    </div>
+
+    <div class="cbar-box">
+      <div style="font-size:10.2px; font-weight:600; color:#e2e8f0;" id="cbar-title">Tốc độ dòng chảy |U| (XBeach Euler)</div>
+      <div class="cbar-grad" id="cbar-grad" style="background:linear-gradient(90deg,#081d58,#225ea8,#1d91c0,#73ccb8,#fad926);"></div>
+      <div class="cbar-ticks"><span id="cb-min">0,0</span><span id="cb-mid">0,30</span><span id="cb-max">0,61 m/s</span></div>
+    </div>
+
+    <div class="sl-grid"><span>Số vệt</span><input type="range" id="sl-count" min="1500" max="7500" step="500" value="5500" /><span id="o-count">5500</span></div>
+    <div class="sl-grid"><span>Độ sáng</span><input type="range" id="sl-bright" min="0.5" max="2.0" step="0.1" value="1.2" /><span id="o-bright">×1,2</span></div>
+    <div class="sl-grid"><span>Tua nhanh</span><input type="range" id="sl-speed" min="0.3" max="2.5" step="0.05" value="1.0" /><span id="o-speed">×1,0</span></div>
+    <div class="sl-grid"><span>Tỉ lệ Z</span><input type="range" id="sl-z" min="1.0" max="4.0" step="0.25" value="1.5" /><span id="o-z">×1,5</span></div>
+
+    <div style="margin-top:4px; font-weight:600; font-size:11px;">Bầu trời &amp; Thời tiết</div>
+    <div class="tod-grid">
+      <button class="ui-btn tod-btn" onclick="setTOD('dawn', this)">Sáng sớm</button>
+      <button class="ui-btn tod-btn active" onclick="setTOD('day', this)">☀ Ban ngày</button>
+      <button class="ui-btn tod-btn" onclick="setTOD('sunset', this)">🌅 Hoàng hôn</button>
+      <button class="ui-btn tod-btn" onclick="setTOD('dusk', this)">Chiều muộn</button>
+      <button class="ui-btn tod-btn" onclick="setTOD('night', this)">✨ Đêm</button>
+      <button class="ui-btn tod-btn" id="btn-rain" onclick="toggleRain()">🌧 Mưa bão</button>
+    </div>
+
+    <div class="chk-list">
+      <label><input type="checkbox" id="chk-water" checked /> 💧 Hiện mặt nước</label>
+      <label><input type="checkbox" id="chk-streaks" checked /> Vệt dòng</label>
+      <label><input type="checkbox" id="chk-waves" checked /> Sóng vỡ 3D</label>
+      <label><input type="checkbox" id="chk-wind" checked /> 💨 Gió 3D</label>
+      <label><input type="checkbox" id="chk-bldg" checked /> Nhà 3D (Blender)</label>
+      <label><input type="checkbox" id="chk-props" checked /> Dừa, chòi &amp; phao</label>
+      <label><input type="checkbox" id="chk-field" checked /> Trạm A–B–C &amp; GPS</label>
+      <label><input type="checkbox" id="chk-labels" /> 10 Răng cưa &amp; Lạch</label>
+      <label><input type="checkbox" id="chk-vgauges" /> 6 Trạm ảo SWASH</label>
+    </div>
+  </div>
+</div>
+
+<!-- HỘP CẮT MẶT CẮT ĐA MÔ HÌNH -->
+<div id="modal-transect" class="card">
+  <div class="card-hdr"><span id="tr-title">✂ Mặt cắt địa hình, chiều cao sóng Hs &amp; dòng rip u_n</span><button class="win-btn" onclick="closeTransect()">×</button></div>
+  <div class="card-body"><canvas id="cv-transect" class="chart" width="610" height="198"></canvas></div>
+</div>
+
+<!-- HỘP TÍN HIỆU THỰC ĐO & KIỂM ĐỊNH -->
+<div id="modal-signals" class="card">
+  <div class="card-hdr"><span>📊 Tín hiệu thực đo · Hiệu chỉnh/Kiểm định 24h · Sóng thô 4 Hz (270 s) · Phổ Triad/IG</span><button class="win-btn" onclick="toggleSignals()">×</button></div>
+  <div class="card-body">
+    <div class="sig-tabs">
+      <button class="ui-btn active" id="tab-cal24" onclick="drawSignal('cal24')">Hiệu chỉnh 24h (05/2024)</button>
+      <button class="ui-btn" id="tab-blind24" onclick="drawSignal('blind24')">Kiểm định mù 24h (01/2024)</button>
+      <button class="ui-btn" id="tab-raw270" onclick="drawSignal('raw270')">Sóng thô 270 s (SWASH 4 Hz)</button>
+      <button class="ui-btn" id="tab-psd" onclick="drawSignal('psd')">Phổ sóng Triad &amp; IG</button>
+      <button class="ui-btn" id="tab-aem" onclick="drawSignal('aem')">AEM213 (15/03)</button>
+      <button class="ui-btn" id="tab-era" onclick="drawSignal('era')">ERA5 24 năm</button>
+    </div>
+    <div id="raw-gauge-bar" style="display:none; margin-bottom:5px; gap:4px; flex-wrap:wrap;"></div>
+    <canvas id="cv-sig" class="chart" width="700" height="198"></canvas>
+  </div>
+</div>
+
+<!-- THANH CÔNG CỤ ĐÁY -->
+<div id="dock">
+  <button class="dock-btn active" data-sc="XB_Eul_1503">XB Euler</button>
+  <button class="dock-btn" data-sc="XB_Lag_1503">XB Lag</button>
+  <button class="dock-btn" data-sc="SWASH_Top_1503">SWASH L1</button>
+  <button class="dock-btn" data-sc="SWASH_Bot_1503">Undertow L2</button>
+  <button class="dock-btn" data-sc="SWAN_1503">SWAN Hs</button>
+  <button class="dock-btn" data-sc="XB_NE_20h">ĐB 20h (Δz)</button>
+  <button class="dock-btn" data-sc="XB_Typhoon">Bão 4,2 m</button>
+  <span class="dock-sep"></span>
+  <button class="dock-btn" id="btn-cut" onclick="toggleCutMode()">✂ Mặt cắt</button>
+  <button class="dock-btn" id="btn-sig" onclick="toggleSignals()">📊 Tín hiệu</button>
+  <button class="dock-btn" onclick="launchRescueSim()">🛟 Phao RK4</button>
+  <button class="dock-btn" id="btn-orbit" onclick="toggleOrbit()">↻ Quay</button>
+</div>
+
+<script src="mykhe_twin_data.js"></script>
+<script src="mykhe_blender_assets.js"></script>
+<script src="https://unpkg.com/three@0.146.0/build/three.min.js"></script>
+<script src="https://unpkg.com/three@0.146.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://unpkg.com/three@0.146.0/examples/js/loaders/GLTFLoader.js"></script>
+<script>
+(function() {
+  const D = window.MYKHE_DT6, A = window.MYKHE_ASSETS6;
+  if (!D || !A) { alert("Thiếu tệp dữ liệu mykhe_twin_data.js / mykhe_blender_assets.js"); return; }
+
+  const M = D.meta, nE = M.nE, nN = M.nN, nE4 = M.nE4, nN4 = M.nN4, W = M.W, H = M.H;
+  const dE = W / (nE - 1), dN = H / (nN - 1), dE4 = W / (nE4 - 1), dN4 = H / (nN4 - 1);
+  let zScale = 1.5, curScenId = "XB_Eul_1503", colorMode = "speed", terrainMode = "uav4k", curTOD = "day";
+  let viewMode = "3d", showWater = true, showWaves = true, showRain = false, autoOrbit = false;
+  let streakCount = 5500, streakBright = 1.2, streakSpeed = 1.0;
+  let cutMode = false, cutPts = [], curRawGauge = 0;
+
+  const container = document.getElementById("khung3d");
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0xdbeafe, 0.000058);
+
+  const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1.5, 36000);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.06;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  container.appendChild(renderer.domElement);
+
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.dampingFactor = 0.06;
+  controls.maxPolarAngle = Math.PI * 0.482;
+  controls.screenSpacePanning = true;
+
+  // 0. VÒM TRỜI 18 KM + ÁNH SÁNG ĐÀ NẴNG
+  const skyUniforms = {
+    topColor: { value: new THREE.Color(0x1e40af) }, midColor: { value: new THREE.Color(0x60a5fa) },
+    horizColor: { value: new THREE.Color(0xdbeafe) }, sunDir: { value: new THREE.Vector3(0.55, 0.38, -0.45).normalize() },
+    sunColor: { value: new THREE.Color(0xfff7ed) }, uTime: { value: 0.0 }, starAmt: { value: 0.0 }, cloudAmt: { value: 0.62 },
+  };
+  const skyDome = new THREE.Mesh(
+    new THREE.SphereGeometry(18000, 40, 28),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyUniforms,
+      vertexShader: `varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+      fragmentShader: `
+        uniform vec3 topColor, midColor, horizColor, sunDir, sunColor; uniform float uTime, starAmt, cloudAmt;
+        varying vec3 vW;
+        float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+        float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
+        float fbm(vec2 p){ float v=0.0, a=0.5; for(int k=0;k<4;k++){ v+=a*noise(p); p*=2.02; a*=0.5; } return v; }
+        void main(){
+          vec3 d = normalize(vW); float h = clamp(d.y, 0.0, 1.0);
+          vec3 col = mix(horizColor, midColor, smoothstep(0.0, 0.24, h));
+          col = mix(col, topColor, smoothstep(0.22, 0.78, h));
+          float sd = max(dot(d, normalize(sunDir)), 0.0);
+          col += sunColor * (pow(sd, 96.0) * 1.1 + pow(sd, 10.0) * 0.22);
+          if (h > 0.025 && cloudAmt > 0.05) {
+            vec2 uv = d.xz / (h + 0.14) * 1.35 + vec2(uTime * 0.011, uTime * 0.004);
+            float cl = smoothstep(0.48, 0.80, fbm(uv)) * smoothstep(0.025, 0.16, h) * cloudAmt;
+            vec3 clCol = mix(vec3(0.96,0.98,1.0), sunColor, 0.22) * (1.0 - 0.70 * starAmt);
+            col = mix(col, clCol, cl * 0.76);
+          }
+          if (starAmt > 0.05 && h > 0.06) {
+            vec2 g = floor(d.xz / (d.y + 0.15) * 95.0);
+            col += vec3(step(0.996, hash(g)) * starAmt * smoothstep(0.06, 0.3, h));
+          }
+          gl_FragColor = vec4(col, 1.0);
+        }`
+    })
+  );
+  scene.add(skyDome);
+
+  const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x475569, 0.90); scene.add(hemiLight);
+  const sunLight = new THREE.DirectionalLight(0xfff7e6, 1.25);
+  sunLight.position.set(620, 660, -440); sunLight.castShadow = true;
+  sunLight.shadow.mapSize.set(2048, 2048);
+  sunLight.shadow.camera.near = 50; sunLight.shadow.camera.far = 3200;
+  sunLight.shadow.camera.left = -1100; sunLight.shadow.camera.right = 1100;
+  sunLight.shadow.camera.top = 1100; sunLight.shadow.camera.bottom = -1100;
+  sunLight.shadow.bias = -0.0005;
+  scene.add(sunLight);
+
+  // 1a. ĐĨA CHÂN TRỜI TRÒN 16,5 KM + NỀN RỘNG 3,6 × 4,4 KM
+  const horizonBase = new THREE.Mesh(
+    new THREE.CircleGeometry(16500, 72),
+    new THREE.ShaderMaterial({
+      uniforms: { uSea: { value: new THREE.Color(D.sea_hex || "#164e63") }, uLand: { value: new THREE.Color("#7c8476") }, uFog: skyUniforms.horizColor },
+      vertexShader: `varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+      fragmentShader: `
+        uniform vec3 uSea, uLand, uFog; varying vec3 vW;
+        void main(){
+          float t = smoothstep(-550.0, 350.0, vW.x);
+          vec3 baseC = mix(uLand, uSea, t);
+          float dist = length(vW.xz);
+          gl_FragColor = vec4(mix(baseC, uFog, smoothstep(1800.0, 9200.0, dist)), 1.0);
+        }`
+    })
+  );
+  horizonBase.rotation.x = -Math.PI / 2; horizonBase.position.y = -0.85;
+  scene.add(horizonBase);
+
+  const texLoader = new THREE.TextureLoader();
+  function loadCrispTex(uri) {
+    const t = texLoader.load(uri);
+    t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    t.encoding = THREE.sRGBEncoding;
+    return t;
+  }
+  const terrainTextures = {
+    uav4k:   loadCrispTex(A.uav4k_uri),
+    dem_t2:  loadCrispTex(A.dem_t2_uri),
+    dem_t1:  loadCrispTex(A.dem_t1_uri),
+    dz_obs:  loadCrispTex(A.dz_obs_uri),
+    sources: loadCrispTex(A.src_uri),
+  };
+
+  const wideTex = loadCrispTex(A.wide_uri);
+  const widePlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(M.wide.W, M.wide.H),
+    new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false,
+      uniforms: { uMap: { value: wideTex }, uCW: { value: 0.5 * W - 6.0 }, uCH: { value: 0.5 * H - 6.0 } },
+      vertexShader: `varying vec2 vUv; varying vec3 vW; void main(){ vUv=uv; vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+      fragmentShader: `
+        uniform sampler2D uMap; uniform float uCW, uCH; varying vec2 vUv; varying vec3 vW;
+        void main(){
+          float inX = smoothstep(uCW - 32.0, uCW + 18.0, abs(vW.x));
+          float inZ = smoothstep(uCH - 32.0, uCH + 18.0, abs(vW.z));
+          float coreMask = max(inX, inZ);
+          if (coreMask < 0.01) discard;
+          vec3 c = texture2D(uMap, vUv).rgb;
+          float fx = smoothstep(0.0, 0.14, vUv.x) * smoothstep(1.0, 0.86, vUv.x);
+          float fy = smoothstep(0.0, 0.14, vUv.y) * smoothstep(1.0, 0.86, vUv.y);
+          gl_FragColor = vec4(c, fx * fy * coreMask);
+        }`
+    })
+  );
+  widePlane.rotation.x = -Math.PI / 2; widePlane.position.set(M.wide.cx, -0.35, M.wide.cz);
+  scene.add(widePlane);
+
+  // 1b. LÕI ĐỊA HÌNH 3D FULL-RES 4 m (250 × 450 = 112.500 ĐỈNH!) — HỖ TRỢ CHUYỂN ĐỔI ĐỊA HÌNH 01/2025 ↔ 05/2024!
+  const terGeo = new THREE.BufferGeometry();
+  const terPos = new Float32Array(nN4 * nE4 * 3), terUV = new Float32Array(nN4 * nE4 * 2);
+  let activeZ4 = D.Z4;
+  function calcTerY4(j, i) {
+    const x = -0.5 * W + i * dE4, z = +0.5 * H - j * dN4;
+    const zReal = activeZ4[j][i] * zScale;
+    // Khi TẮT nước để soi địa hình trần -> giữ nguyên 100% cao độ thật ra tận mép ngoài!
+    if (!showWater) return zReal;
+    const bx = Math.min(1, Math.min(0.5 * W - Math.abs(x), 0.5 * H - Math.abs(z)) / 42.0);
+    const s = bx * bx * (3 - 2 * bx);
+    return s * zReal + (1 - s) * Math.max(-0.38, Math.min(zReal, -0.38));
+  }
+  function updateTerrainGeometry() {
+    for (let j = 0; j < nN4; j++) for (let i = 0; i < nE4; i++) {
+      const k = j * nE4 + i;
+      terPos[3 * k] = -0.5 * W + i * dE4;
+      terPos[3 * k + 1] = calcTerY4(j, i);
+      terPos[3 * k + 2] = +0.5 * H - j * dN4;
+      terUV[2 * k] = i / (nE4 - 1);
+      terUV[2 * k + 1] = j / (nN4 - 1);
+    }
+    terGeo.attributes.position.needsUpdate = true;
+    terGeo.computeVertexNormals();
+  }
+  terGeo.setAttribute("position", new THREE.BufferAttribute(terPos, 3));
+  terGeo.setAttribute("uv", new THREE.BufferAttribute(terUV, 2));
+  const terIdx4 = [];
+  for (let j = 0; j < nN4 - 1; j++) for (let i = 0; i < nE4 - 1; i++) {
+    const a = j * nE4 + i, b = a + 1, c = (j + 1) * nE4 + i, d = c + 1;
+    terIdx4.push(a, b, c, b, d, c);
+  }
+  terGeo.setIndex(terIdx4);
+  updateTerrainGeometry();
+  const terrainMat = new THREE.MeshStandardMaterial({ map: terrainTextures.uav4k, roughness: 0.88, metalness: 0.02, side: THREE.FrontSide });
+  const terrainMesh = new THREE.Mesh(terGeo, terrainMat);
+  terrainMesh.receiveShadow = true;
+  scene.add(terrainMesh);
+
+  // 2. NẠP KIẾN TRÚC 3D & CẢNH QUAN BỜ BIỂN THẬT TỪ BLENDER 5.1 (.glb)!
+  const bldgGroup = new THREE.Group(); scene.add(bldgGroup);
+  const propsGroup = new THREE.Group(); scene.add(propsGroup);
+  function b64ToBuf(b64) {
+    const bin = atob(b64), len = bin.length, u8 = new Uint8Array(len);
+    for (let i = 0; i < len; i++) u8[i] = bin.charCodeAt(i);
+    return u8.buffer;
+  }
+  const gltfLoader = new THREE.GLTFLoader();
+  gltfLoader.parse(b64ToBuf(A.city_glb_b64), "", gltf => {
+    gltf.scene.traverse(ch => { if (ch.isMesh) { ch.castShadow = true; ch.receiveShadow = true; } });
+    bldgGroup.add(gltf.scene);
+  }, err => console.error("GLB City err:", err));
+  gltfLoader.parse(b64ToBuf(A.props_glb_b64), "", gltf => {
+    gltf.scene.traverse(ch => { if (ch.isMesh) { ch.castShadow = true; ch.receiveShadow = true; } });
+    propsGroup.add(gltf.scene);
+  }, err => console.error("GLB Props err:", err));
+
+  // 3. MẶT NƯỚC SHADER AN TOÀN (8 m lưới mượt, có thể BẬT/TẮT để soi địa hình 3D!)
+  const watGeo = new THREE.BufferGeometry();
+  const watPos = new Float32Array(nN * nE * 3), watCol = new Float32Array(nN * nE * 3);
+  const watDep = new Float32Array(nN * nE), watVal = new Float32Array(nN * nE);
+  const watIdx = [];
+  for (let j = 0; j < nN; j++) for (let i = 0; i < nE; i++) {
+    const k = j * nE + i;
+    watPos[3 * k] = -0.5 * W + i * dE; watPos[3 * k + 1] = 0.5; watPos[3 * k + 2] = +0.5 * H - j * dN;
+  }
+  for (let j = 0; j < nN - 1; j++) for (let i = 0; i < nE - 1; i++) {
+    const a = j * nE + i, b = a + 1, c = (j + 1) * nE + i, d = c + 1;
+    watIdx.push(a, b, c, b, d, c);
+  }
+  watGeo.setAttribute("position", new THREE.BufferAttribute(watPos, 3));
+  watGeo.setAttribute("color", new THREE.BufferAttribute(watCol, 3));
+  watGeo.setAttribute("aDepth", new THREE.BufferAttribute(watDep, 1));
+  watGeo.setAttribute("aActive", new THREE.BufferAttribute(watVal, 1));
+  watGeo.setIndex(watIdx);
+  const waterUniforms = { uOpacity: { value: 0.84 }, uHalfW: { value: 0.5 * W }, uHalfH: { value: 0.5 * H } };
+  const waterMesh = new THREE.Mesh(watGeo, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    uniforms: waterUniforms,
+    vertexShader: `
+      attribute vec3 color; attribute float aDepth; attribute float aActive;
+      varying vec3 vC; varying float vD; varying float vA; varying vec2 vXZ;
+      void main(){ vC=color; vD=aDepth; vA=aActive; vXZ=position.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+    fragmentShader: `
+      uniform float uOpacity, uHalfW, uHalfH; varying vec3 vC; varying float vD; varying float vA; varying vec2 vXZ;
+      void main(){
+        if(vD <= 0.02) discard;
+        float shoreA = smoothstep(0.02, 0.34, vD);
+        float edgeZ = smoothstep(uHalfH, uHalfH - 150.0, abs(vXZ.y));
+        float edgeE = smoothstep(uHalfW, uHalfW - 180.0, vXZ.x);
+        float sf = exp(-pow((vD - 0.16) / 0.12, 2.0)) * 0.36;
+        gl_FragColor = vec4(mix(vC, vec3(0.96, 0.99, 1.0), sf), shoreA * edgeZ * edgeE * vA * uOpacity);
+      }`
+  }));
+  waterMesh.renderOrder = 3; scene.add(waterMesh);
+
+  // 3b. LƯỚI TÍNH THẬT 1:1 (TỪNG Ô 3×6,5 m XBeach / 3×5 m SWASH / 8×8 m SWAN!)
+  const meshGroup = new THREE.Group(); scene.add(meshGroup);
+  const meshGroups = {};
+  function buildMeshObj(mdata, gridHex, offHex, latHex, landHex) {
+    const g = new THREE.Group();
+    const pts = [];
+    mdata.segs.forEach(s => { pts.push(new THREE.Vector3(s[0], 2.2, s[1]), new THREE.Vector3(s[2], 2.2, s[3])); });
+    g.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: gridHex, transparent: true, opacity: 0.42 })));
+    const addBC = (arr, hex) => g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(arr.map(p => new THREE.Vector3(p[0], 3.5, p[1]))), new THREE.LineBasicMaterial({ color: hex })));
+    addBC(mdata.bc.offshore, offHex); addBC(mdata.bc.south, latHex); addBC(mdata.bc.north, latHex); addBC(mdata.bc.land, landHex);
+    g.visible = false; meshGroup.add(g);
+    return g;
+  }
+  meshGroups.swan   = buildMeshObj(D.meshes.swan,   0x38bdf8, 0x2563eb, 0x60a5fa, 0x92400e);
+  meshGroups.xbeach = buildMeshObj(D.meshes.xbeach, 0xf87171, 0xdc2626, 0xf97316, 0x92400e);
+  meshGroups.swash  = buildMeshObj(D.meshes.swash,  0x4ade80, 0x16a34a, 0xa855f7, 0x92400e);
+
+  function ylGnBuYellow(t) {
+    t = Math.max(0, Math.min(1, t));
+    const s = [[0.03,0.11,0.34],[0.13,0.37,0.66],[0.11,0.57,0.75],[0.45,0.80,0.72],[0.98,0.85,0.15]];
+    const x = t * (s.length - 1), i0 = Math.min(s.length - 2, Math.floor(x)), f = x - i0;
+    return [s[i0][0]+f*(s[i0+1][0]-s[i0][0]), s[i0][1]+f*(s[i0+1][1]-s[i0][1]), s[i0][2]+f*(s[i0+1][2]-s[i0][2])];
+  }
+  function rdbuColor(val, vmax) {
+    const t = Math.max(-1, Math.min(1, val / vmax));
+    if (t >= 0) return [0.92, 0.92 - 0.72 * t, 0.92 - 0.78 * t];
+    const a = -t; return [0.92 - 0.78 * a, 0.92 - 0.42 * a, 0.95];
+  }
+  const fmtVi = (x, d = 2) => x.toFixed(d).replace(".", ",");
+
+  let baseWaterCol = new Float32Array(nN * nE * 3);
+  function updateColorbar(sc) {
+    const tEl = document.getElementById("cbar-title"), gEl = document.getElementById("cbar-grad");
+    const c0 = document.getElementById("cb-min"), c1 = document.getElementById("cb-mid"), c2 = document.getElementById("cb-max");
+    if (!showWater) {
+      if (terrainMode === "dem_t2" || terrainMode === "dem_t1") {
+        tEl.textContent = terrainMode === "dem_t2" ? "Cao độ địa hình 01/2025 (Đa tia + LiDAR)" : "Cao độ địa hình 05/2024 (T1)";
+        gEl.style.background = "linear-gradient(90deg,#081d58,#1f6f78,#6a994e,#d4a373,#f8fafc)";
+        c0.textContent = "−10,5 m"; c1.textContent = "−2,5 m"; c2.textContent = "+5,5 m";
+      } else if (terrainMode === "dz_obs") {
+        tEl.textContent = "Biến đổi địa hình thực đo 2 mùa (ΔZ_obs)";
+        gEl.style.background = "linear-gradient(90deg,#1d4ed8,#93c5fd,#f8fafc,#fca5a5,#dc2626)";
+        c0.textContent = "−1,2 m (Xói)"; c1.textContent = "0,0"; c2.textContent = "+1,2 m (Bồi)";
+      } else if (terrainMode === "sources") {
+        tEl.textContent = "Nguồn đo: Xanh dương=Đa tia | Vàng=LiDAR | Viền xanh=UAV";
+        gEl.style.background = "linear-gradient(90deg,#1e3a5f,#0ea5e9,#22c55e,#d99b43)";
+        c0.textContent = "Ngoài khơi"; c1.textContent = "Đa tia + UAV"; c2.textContent = "LiDAR 1 m";
+      } else {
+        tEl.textContent = "Ảnh bay chụp UAV 5 cm (4K) + Địa hình trần 4 m";
+        gEl.style.background = "linear-gradient(90deg,#154c66,#d6c3a5,#5c7a52)";
+        c0.textContent = "Đáy biển"; c1.textContent = "Bãi cát"; c2.textContent = "Đô thị";
+      }
+      return;
+    }
+    const vmax = sc.v_p995 || 0.80;
+    if (colorMode === "speed") {
+      tEl.textContent = `Tốc độ dòng chảy |U| (${sc.model})`;
+      gEl.style.background = "linear-gradient(90deg,#081d58,#225ea8,#1d91c0,#73ccb8,#fad926)";
+      c0.textContent = "0,0"; c1.textContent = fmtVi(vmax * 0.5, 2); c2.textContent = fmtVi(vmax, 2) + " m/s";
+    } else if (colorMode === "rip") {
+      tEl.textContent = "Dòng ngang bờ u_n (Xanh: vào | Đỏ: Rip ra biển)";
+      gEl.style.background = "linear-gradient(90deg,#1d4ed8,#93c5fd,#f1f5f9,#fca5a5,#dc2626)";
+      c0.textContent = `−${fmtVi(vmax*0.8,2)}`; c1.textContent = "0,0"; c2.textContent = `+${fmtVi(vmax*0.8,2)} m/s`;
+    } else if (colorMode === "hs") {
+      tEl.textContent = `Chiều cao sóng có nghĩa Hs (${sc.model})`;
+      gEl.style.background = "linear-gradient(90deg,#081d58,#225ea8,#1d91c0,#73ccb8,#fad926)";
+      const hmax = Math.max(2.6, sc.Hs * 1.15);
+      c0.textContent = "0,0"; c1.textContent = fmtVi(hmax * 0.5, 1); c2.textContent = fmtVi(hmax, 1) + " m";
+    } else if (colorMode === "morpho") {
+      tEl.textContent = "Biến đổi đáy mô phỏng Δz (Xanh: Xói | Đỏ: Bồi)";
+      gEl.style.background = "linear-gradient(90deg,#1d4ed8,#93c5fd,#f1f5f9,#fca5a5,#dc2626)";
+      c0.textContent = "−0,55 m"; c1.textContent = "0,00"; c2.textContent = "+0,55 m";
+    } else if (colorMode === "depth") {
+      tEl.textContent = "Độ sâu cột nước h = WL − z (Đa tia 0,5 m)";
+      gEl.style.background = "linear-gradient(90deg,#081d58,#225ea8,#1d91c0,#73ccb8,#fad926)";
+      c0.textContent = "6,5 m"; c1.textContent = "3,2 m"; c2.textContent = "0,0 m (bờ)";
+    } else {
+      tEl.textContent = "Mặt biển đại dương thật + bọt sóng vỡ (Qb)";
+      gEl.style.background = "linear-gradient(90deg,#0a364d,#0e7490,#38bdf8,#f8fafc)";
+      c0.textContent = "Ngoài khơi"; c1.textContent = "Đới vỡ sóng"; c2.textContent = "Bọt trắng";
+    }
+  }
+
+  function rebuildWaterSurface() {
+    const sc = D.scenarios[curScenId], wl = sc.wl, vmax = sc.v_p995 || 0.80, hmax = Math.max(2.6, sc.Hs * 1.15);
+    const pos = watGeo.attributes.position.array, col = watGeo.attributes.color.array;
+    const dep = watGeo.attributes.aDepth.array, act = watGeo.attributes.aActive.array;
+    const yW = wl * zScale + 0.35;
+    for (let j = 0; j < nN; j++) for (let i = 0; i < nE; i++) {
+      const k = j * nE + i;
+      const zTer = calcTerY4(Math.min(nN4 - 1, j * 2), Math.min(nE4 - 1, i * 2));
+      pos[3 * k + 1] = Math.max(yW, zTer + 0.42);
+      const hLoc = wl - D.Z[j][i]; dep[k] = hLoc;
+      const sp = Math.hypot(sc.uE[j][i], sc.uN[j][i]);
+      let rgb = [0.05, 0.27, 0.42], aVal = 0.82;
+      if (colorMode === "speed") { rgb = ylGnBuYellow(sp / vmax); aVal = 0.34 + 0.66 * Math.min(1, sp / (vmax * 0.35)); }
+      else if (colorMode === "rip") { rgb = rdbuColor(sc.uc[j][i], vmax * 0.8); aVal = 0.32 + 0.68 * Math.min(1, Math.abs(sc.uc[j][i]) / (vmax * 0.25)); }
+      else if (colorMode === "hs") { rgb = ylGnBuYellow(sc.Hs_f[j][i] / hmax); aVal = 0.78; }
+      else if (colorMode === "morpho") { const dz = sc.dz[j][i]; rgb = rdbuColor(dz, 0.55); aVal = 0.22 + 0.78 * Math.min(1, Math.abs(dz) / 0.14); }
+      else if (colorMode === "depth") { rgb = ylGnBuYellow(1.0 - Math.min(1, Math.max(0, hLoc) / 6.5)); aVal = 0.80; }
+      else { const sh = 1.0 - Math.min(1, Math.max(0, hLoc) / 5.5); rgb = [0.04 + 0.08 * sh, 0.24 + 0.28 * sh, 0.36 + 0.26 * sh]; aVal = 0.68; }
+      act[k] = aVal;
+      baseWaterCol[3 * k] = col[3 * k] = rgb[0]; baseWaterCol[3 * k + 1] = col[3 * k + 1] = rgb[1]; baseWaterCol[3 * k + 2] = col[3 * k + 2] = rgb[2];
+    }
+    watGeo.attributes.position.needsUpdate = true; watGeo.attributes.color.needsUpdate = true;
+    watGeo.attributes.aDepth.needsUpdate = true; watGeo.attributes.aActive.needsUpdate = true;
+    waterUniforms.uOpacity.value = (colorMode === "natural") ? 0.74 : 0.86;
+    updateColorbar(sc);
+  }
+
+  // 4. VỆT SAO CHỔI + GIÓ 3D + MƯA 3D
+  const MAX_N = 7500, T_HIST = 12;
+  const H_buf = new Float32Array(MAX_N * T_HIST * 3), life_buf = new Float32Array(MAX_N);
+  const stPos = new Float32Array(MAX_N * (T_HIST - 1) * 6), stCol = new Float32Array(MAX_N * (T_HIST - 1) * 6);
+  function sampleGrid(sc, x, z) {
+    const fi = (x + 0.5 * W) / dE, fj = (0.5 * H - z) / dN;
+    if (fi < 0 || fi >= nE - 1 || fj < 0 || fj >= nN - 1) return null;
+    const i0 = Math.floor(fi), j0 = Math.floor(fj), tx = fi - i0, ty = fj - j0;
+    const bl = a => (1 - ty) * ((1 - tx) * a[j0][i0] + tx * a[j0][i0 + 1]) + ty * ((1 - tx) * a[j0 + 1][i0] + tx * a[j0 + 1][i0 + 1]);
+    return {
+      uE: bl(sc.uE), uN: bl(sc.uN), uc: bl(sc.uc), Hs: bl(sc.Hs_f), Qb: bl(sc.Qb), dz: bl(sc.dz),
+      Z: bl(D.Z), src: D.src[Math.round(fj)][Math.round(fi)],
+      u_top: sc.u_top ? bl(sc.u_top) : null, u_bot: sc.u_bot ? bl(sc.u_bot) : null,
+    };
+  }
+  function spawnComet(i, sc) {
+    const y0 = sc.wl * zScale + 1.4;
+    for (let t = 0; t < 8; t++) {
+      const x = -0.35 * W + Math.random() * (0.85 * W), z = -0.49 * H + Math.random() * (0.98 * H);
+      const s = sampleGrid(sc, x, z);
+      if (s && (sc.wl - s.Z) > 0.25) {
+        for (let k = 0; k < T_HIST; k++) { const o = (i * T_HIST + k) * 3; H_buf[o] = x; H_buf[o + 1] = y0; H_buf[o + 2] = z; }
+        life_buf[i] = 3.0 + Math.random() * 6.0; return;
+      }
+    }
+    life_buf[i] = 0.2;
+  }
+  for (let i = 0; i < MAX_N; i++) spawnComet(i, D.scenarios[curScenId]);
+  const stGeo = new THREE.BufferGeometry();
+  stGeo.setAttribute("position", new THREE.BufferAttribute(stPos, 3)); stGeo.setAttribute("color", new THREE.BufferAttribute(stCol, 3));
+  const stLines = new THREE.LineSegments(stGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.92, depthWrite: false, blending: THREE.AdditiveBlending }));
+  stLines.renderOrder = 8; scene.add(stLines);
+
+  function cometColor(t) {
+    t = Math.max(0, Math.min(1, t));
+    if (t < 0.35) { const f = t / 0.35; return [0.18 + 0.14 * f, 0.72 + 0.22 * f, 1.0]; }
+    if (t < 0.72) { const f = (t - 0.35) / 0.37; return [0.32 + 0.64 * f, 0.94 + 0.04 * f, 1.0 - 0.58 * f]; }
+    const f = (t - 0.72) / 0.28; return [0.96 + 0.04 * f, 0.98 - 0.32 * f, 0.42 - 0.28 * f];
+  }
+  const N_WIND = 180, wPos = new Float32Array(N_WIND * 6), wData = [];
+  for (let i = 0; i < N_WIND; i++) wData.push({ x: (Math.random() - 0.5) * 2600, y: 32 + Math.random() * 90, z: (Math.random() - 0.5) * 2800 });
+  const wGeo = new THREE.BufferGeometry(); wGeo.setAttribute("position", new THREE.BufferAttribute(wPos, 3));
+  const windLines = new THREE.LineSegments(wGeo, new THREE.LineBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.28 })); scene.add(windLines);
+
+  const N_RAIN = 2200, rPos = new Float32Array(N_RAIN * 6), rData = [];
+  for (let i = 0; i < N_RAIN; i++) rData.push({ x: (Math.random() - 0.5) * 2000, y: Math.random() * 450, z: (Math.random() - 0.5) * 2200 });
+  const rGeo = new THREE.BufferGeometry(); rGeo.setAttribute("position", new THREE.BufferAttribute(rPos, 3));
+  const rainLines = new THREE.LineSegments(rGeo, new THREE.LineBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.45 }));
+  rainLines.visible = false; scene.add(rainLines);
+
+  // 5. THỰC ĐỊA & 6 TRẠM ẢO & NHÃN NỔI
+  const fieldGroup = new THREE.Group();
+  fieldGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(D.drifter.map(p => new THREE.Vector3(p[0], 3.2, p[1]))), new THREE.LineBasicMaterial({ color: 0xfde047 })));
+  const aemDot = new THREE.Mesh(new THREE.SphereGeometry(4.2, 14, 14), new THREE.MeshBasicMaterial({ color: 0xc084fc }));
+  aemDot.position.set(D.aem.x, 3.5, D.aem.z); fieldGroup.add(aemDot);
+  scene.add(fieldGroup);
+
+  const vgGroup = new THREE.Group();
+  D.vgauges.forEach(g => { const m = new THREE.Mesh(new THREE.OctahedronGeometry(4.8), new THREE.MeshBasicMaterial({ color: 0x10b981 })); m.position.set(g.x, 4.2, g.z); vgGroup.add(m); });
+  vgGroup.visible = false; scene.add(vgGroup);
+
+  const labelLayer = document.getElementById("nhan3d");
+  const labelItems = [{ text: "AEM213 (h ≈ 1,2 m)", x: D.aem.x, y: 15, z: D.aem.z, cls: "pill3d", field: true, prio: 1 }];
+  D.stations.forEach(st => labelItems.push({ text: st.name, x: st.x, y: 20, z: st.z, cls: "pill3d pill-sta", field: true, prio: 1 }));
+  D.channels.forEach(c => labelItems.push({ text: c.label, x: c.x, y: 12, z: c.z, cls: c.is_site ? "pill3d pill-site" : "pill3d", field: c.is_site, feat: !c.is_site, prio: c.is_site ? 1 : 2 }));
+  D.cusps.forEach(h => labelItems.push({ text: h.label, x: h.x, y: 11, z: h.z, cls: "pill3d pill-cusp", feat: true, prio: 3 }));
+  D.vgauges.forEach(g => labelItems.push({ text: g.name, x: g.x, y: 12, z: g.z, cls: "pill3d pill-vg", vg: true, prio: 2 }));
+  labelItems.sort((a, b) => a.prio - b.prio);
+  labelItems.forEach(it => { const el = document.createElement("div"); el.className = it.cls; el.textContent = it.text; labelLayer.appendChild(el); it.el = el; });
+
+  // 6. BẢN ĐỒ CON TƯƠNG TÁC (MINIMAP 3,6 × 4,4 km + VỊ TRÍ CAMERA LIVE + BẤM NHẢY NHANH!)
+  const cvMini = document.getElementById("cv-mini"), ctxM = cvMini.getContext("2d");
+  const miniImg = new Image(); miniImg.src = A.mini_uri;
+  const mw = cvMini.width, mh = cvMini.height;
+  function worldToMini(wx, wz) {
+    const u = (wx - (M.wide.cx - 0.5 * M.wide.W)) / M.wide.W;
+    const v = (wz - (M.wide.cz - 0.5 * M.wide.H)) / M.wide.H;
+    return [u * mw, v * mh];
+  }
+  function miniToWorld(px, py) {
+    const wx = (px / mw) * M.wide.W + (M.wide.cx - 0.5 * M.wide.W);
+    const wz = (py / mh) * M.wide.H + (M.wide.cz - 0.5 * M.wide.H);
+    return [wx, wz];
+  }
+  function drawMinimap() {
+    ctxM.clearRect(0, 0, mw, mh);
+    if (miniImg.complete) ctxM.drawImage(miniImg, 0, 0, mw, mh);
+    // Ve 3 khung mien long ghep (SWAN xanh duong, XBeach do, SWASH xanh la)
+    const drawPoly = (pts, col, lw) => {
+      ctxM.strokeStyle = col; ctxM.lineWidth = lw; ctxM.beginPath();
+      pts.forEach((p, idx) => { const [mx, my] = worldToMini(p[0], p[1]); if (idx === 0) ctxM.moveTo(mx, my); else ctxM.lineTo(mx, my); });
+      ctxM.stroke();
+    };
+    const drawDomainBox = (bc, col) => {
+      drawPoly(bc.offshore, col, 1.3); drawPoly(bc.south, col, 1.1); drawPoly(bc.north, col, 1.1);
+    };
+    drawDomainBox(D.meshes.swan.bc, "#38bdf8");
+    drawDomainBox(D.meshes.xbeach.bc, "#f87171");
+    drawDomainBox(D.meshes.swash.bc, "#4ade80");
+    // Cac tram A, B, C & R6
+    D.stations.forEach(st => { const [mx, my] = worldToMini(st.x, st.z); ctxM.fillStyle = "#38bdf8"; ctxM.beginPath(); ctxM.arc(mx, my, 2.5, 0, 6.28); ctxM.fill(); });
+    // Vi tri camera & huong nhin (FOV)
+    const [cx, cy] = worldToMini(camera.position.x, camera.position.z);
+    const [tx, ty] = worldToMini(controls.target.x, controls.target.z);
+    ctxM.strokeStyle = "#fde047"; ctxM.lineWidth = 1.6;
+    ctxM.beginPath(); ctxM.moveTo(cx, cy); ctxM.lineTo(tx, ty); ctxM.stroke();
+    ctxM.fillStyle = "#facc15"; ctxM.beginPath(); ctxM.arc(cx, cy, 3.8, 0, 6.28); ctxM.fill();
+    ctxM.strokeStyle = "#0f172a"; ctxM.lineWidth = 1.0; ctxM.stroke();
+    ctxM.fillStyle = "#ef4444"; ctxM.beginPath(); ctxM.arc(tx, ty, 3.2, 0, 6.28); ctxM.fill();
+  }
+  cvMini.addEventListener("click", e => {
+    const rect = cvMini.getBoundingClientRect();
+    const [wx, wz] = miniToWorld((e.clientX - rect.left) * (mw / rect.width), (e.clientY - rect.top) * (mh / rect.height));
+    const dx = camera.position.x - controls.target.x, dz = camera.position.z - controls.target.z;
+    controls.target.set(wx, 0, wz);
+    camera.position.set(wx + dx, camera.position.y, wz + dz);
+    controls.update();
+  });
+
+  // 7. CẮT MẶT CẮT & TÍN HIỆU (giữ đủ tính năng v5)
+  const cutLineMesh = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xfacc15 }));
+  scene.add(cutLineMesh);
+  function drawTransectChart(p1, p2, customTitle) {
+    const sc = D.scenarios[curScenId], dist = Math.hypot(p2.x - p1.x, p2.z - p1.z);
+    const Np = 90, ds = [], zs = [], hss = [], ucs = [], utops = [], ubots = [];
+    for (let k = 0; k <= Np; k++) {
+      const f = k / Np, x = p1.x + f * (p2.x - p1.x), z = p1.z + f * (p2.z - p1.z), s = sampleGrid(sc, x, z);
+      ds.push(f * dist); zs.push(s ? s.Z : -5); hss.push(s ? s.Hs : 0); ucs.push(s ? s.uc : 0);
+      utops.push(s && s.u_top !== null ? s.u_top : null); ubots.push(s && s.u_bot !== null ? s.u_bot : null);
+    }
+    cutLineMesh.geometry.setFromPoints([new THREE.Vector3(p1.x, 4.5, p1.z), new THREE.Vector3(p2.x, 4.5, p2.z)]);
+    document.getElementById("modal-transect").style.display = "block";
+    document.getElementById("tr-title").textContent = customTitle || `✂ Mặt cắt dài ${dist.toFixed(0)} m (${sc.model}) — Địa hình Z · Sóng Hs · Dòng rip`;
+    const cv = document.getElementById("cv-transect"), ctx = cv.getContext("2d");
+    const cw = cv.width, ch = cv.height, padL = 48, padR = 48, padT = 22, padB = 26;
+    ctx.clearRect(0, 0, cw, ch);
+    const zMin = Math.min(-6.5, ...zs) - 0.3, zMax = Math.max(3.2, ...zs) + 0.5;
+    const mapX = d => padL + (d / Math.max(dist, 1)) * (cw - padL - padR);
+    const mapZ = z => ch - padB - ((z - zMin) / (zMax - zMin)) * (ch - padT - padB);
+    const mapU = u => ch - padB - ((u + 0.7) / 1.7) * (ch - padT - padB);
+    const mapH = h => ch - padB - (h / Math.max(3.0, sc.Hs * 1.25)) * (ch - padT - padB);
+    ctx.strokeStyle = "rgba(148,163,184,0.16)";
+    for (let g = 0; g <= 4; g++) { const gy = padT + g * (ch - padT - padB) / 4; ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(cw - padR, gy); ctx.stroke(); }
+    const yWL = mapZ(sc.wl);
+    ctx.strokeStyle = "#38bdf8"; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(padL, yWL); ctx.lineTo(cw - padR, yWL); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(mapX(0), ch - padB);
+    for (let k = 0; k <= Np; k++) ctx.lineTo(mapX(ds[k]), mapZ(zs[k]));
+    ctx.lineTo(mapX(dist), ch - padB); ctx.closePath();
+    ctx.fillStyle = "rgba(217, 179, 130, 0.28)"; ctx.fill(); ctx.strokeStyle = "#d9b382"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.beginPath(); for (let k = 0; k <= Np; k++) { const px = mapX(ds[k]), py = mapH(hss[k]); if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
+    ctx.strokeStyle = "#22d3ee"; ctx.lineWidth = 1.9; ctx.stroke();
+    const drawC = (arr, col, dash) => { ctx.beginPath(); ctx.setLineDash(dash || []); for (let k = 0; k <= Np; k++) { const px = mapX(ds[k]), py = mapU(arr[k]); if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); } ctx.strokeStyle = col; ctx.lineWidth = 2.1; ctx.stroke(); ctx.setLineDash([]); };
+    if (utops[0] !== null) { drawC(utops, "#38bdf8", [5, 3]); drawC(ubots, "#f43f5e", []); } else { drawC(ucs, "#f43f5e", []); }
+    ctx.font = "11px Segoe UI";
+    ctx.fillStyle = "#d9b382"; ctx.fillText("▬ Địa hình Z", padL + 4, 14);
+    ctx.fillStyle = "#22d3ee"; ctx.fillText("▬ Sóng Hs", padL + 100, 14);
+    ctx.fillStyle = "#f43f5e"; ctx.fillText(utops[0] !== null ? "┄ L1 Mặt | ▬ L2 Undertow" : "▬ Rip u_n (+ ra biển)", padL + 185, 14);
+    ctx.fillStyle = "#94a3b8"; ctx.fillText(`${zMax.toFixed(1)}m`, 4, padT + 6); ctx.fillText(`${zMin.toFixed(1)}m`, 4, ch - padB);
+    ctx.fillStyle = "#fda4af"; ctx.fillText("+1,0", cw - 40, padT + 6); ctx.fillText("-0,7", cw - 40, ch - padB);
+    ctx.fillStyle = "#cbd5e1"; ctx.fillText("0 m", padL, ch - 8); ctx.fillText(`${dist.toFixed(0)} m`, cw - padR - 28, ch - 8);
+  }
+  window.cutPreset = key => { const pr = D.presets[key]; if (pr) drawTransectChart({ x: pr.pts[0][0], z: pr.pts[0][1] }, { x: pr.pts[1][0], z: pr.pts[1][1] }, `✂ ${pr.name} — ${D.scenarios[curScenId].model}`); };
+  window.toggleCutMode = () => { cutMode = !cutMode; cutPts = []; document.getElementById("btn-cut").classList.toggle("active", cutMode); document.getElementById("cut-hint").style.display = cutMode ? "block" : "none"; };
+  window.closeTransect = () => { document.getElementById("modal-transect").style.display = "none"; cutLineMesh.geometry.setFromPoints([]); };
+
+  window.toggleSignals = () => {
+    const el = document.getElementById("modal-signals"), show = el.style.display !== "block";
+    el.style.display = show ? "block" : "none"; document.getElementById("btn-sig").classList.toggle("active", show);
+    if (show) drawSignal("cal24");
+  };
+  window.selectRawGauge = idx => { curRawGauge = idx; drawSignal("raw270"); };
+  window.drawSignal = (kind) => {
+    ["cal24", "blind24", "raw270", "psd", "aem", "era"].forEach(k => document.getElementById("tab-" + k).classList.toggle("active", k === kind));
+    const gBar = document.getElementById("raw-gauge-bar"); gBar.style.display = (kind === "raw270") ? "flex" : "none";
+    if (kind === "raw270" && D.signals.swash_raw270) {
+      gBar.innerHTML = D.signals.swash_raw270.gauges.map((g, i) => `<button class="ui-btn ${i===curRawGauge?'active':''}" onclick="selectRawGauge(${i})">${g.id}: h=${g.h}m (IG ${g.IG_pct}%)</button>`).join("");
+    }
+    const cv = document.getElementById("cv-sig"), ctx = cv.getContext("2d");
+    const cw = cv.width, ch = cv.height, padL = 48, padR = 20, padT = 22, padB = 26;
+    ctx.clearRect(0, 0, cw, ch); ctx.font = "11px Segoe UI";
+    ctx.strokeStyle = "rgba(148,163,184,0.16)";
+    for (let g = 0; g <= 4; g++) { const gy = padT + g * (ch - padT - padB) / 4; ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(cw - padR, gy); ctx.stroke(); }
+    const plotL = (arr, ymin, ymax, col, lw = 2.0, dash = []) => {
+      const n = arr.length; ctx.beginPath(); ctx.setLineDash(dash);
+      for (let i = 0; i < n; i++) { const x = padL + (i / Math.max(1, n - 1)) * (cw - padL - padR), y = ch - padB - ((arr[i] - ymin) / (ymax - ymin)) * (ch - padT - padB); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+      ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.stroke(); ctx.setLineDash([]);
+    };
+    const plotD = (arr, ymin, ymax, col) => {
+      const n = arr.length; ctx.fillStyle = col;
+      for (let i = 0; i < n; i++) { const x = padL + (i / Math.max(1, n - 1)) * (cw - padL - padR), y = ch - padB - ((arr[i] - ymin) / (ymax - ymin)) * (ch - padT - padB); ctx.beginPath(); ctx.arc(x, y, 3.0, 0, 6.28); ctx.fill(); }
+    };
+    if (kind === "cal24" && D.signals.cal24_0524) {
+      const s = D.signals.cal24_0524;
+      plotL(s.HsA, 0, 1.6, "#64748b", 1.2, [3, 3]); plotL(s.HsB_mod, 0, 1.6, "#38bdf8", 2.2); plotD(s.HsB_obs, 0, 1.6, "#93c5fd");
+      plotL(s.HsC_mod, 0, 1.6, "#f43f5e", 2.0); plotD(s.HsC_obs, 0, 1.6, "#fda4af"); plotL(s.WL.map(v => v + 0.35), 0, 1.6, "#22c55e", 1.2, [5, 3]);
+      ctx.fillStyle = "#38bdf8"; ctx.fillText("●— Trạm B (h≈9m): r=0,833, RMSE=0,080 m", padL + 4, 14);
+      ctx.fillStyle = "#f43f5e"; ctx.fillText("●— Trạm C: r=0,812", padL + 290, 14);
+      ctx.fillStyle = "#4ade80"; ctx.fillText("┄ Triều M2 thực đo", padL + 430, 14);
+      ctx.fillStyle = "#94a3b8"; ctx.fillText("1,6m", 6, padT + 6); ctx.fillText("0", 20, ch - padB);
+    } else if (kind === "blind24" && D.signals.blind24_0124) {
+      const s = D.signals.blind24_0124;
+      plotL(s.HsA, 0, 2.2, "#64748b", 1.2, [3, 3]); plotL(s.HsB_mod, 0, 2.2, "#38bdf8", 2.2); plotD(s.HsB_obs, 0, 2.2, "#93c5fd");
+      plotL(s.HsC_mod, 0, 2.2, "#f43f5e", 1.8, [4, 3]); plotD(s.HsC_obs, 0, 2.2, "#fda4af");
+      ctx.fillStyle = "#38bdf8"; ctx.fillText("●— Kiểm định mù 24h (01/2024) Trạm B: r=0,788, RMSE=0,126 m", padL + 4, 14);
+    } else if (kind === "raw270" && D.signals.swash_raw270) {
+      const g = D.signals.swash_raw270.gauges[curRawGauge], y0 = ch - padB - 0.5 * (ch - padT - padB);
+      ctx.strokeStyle = "rgba(148,163,184,0.35)"; ctx.beginPath(); ctx.moveTo(padL, y0); ctx.lineTo(cw - padR, y0); ctx.stroke();
+      plotL(g.eta, -1.4, 1.4, "#38bdf8", 1.5);
+      ctx.fillStyle = "#bae6fd"; ctx.fillText(`SWASH 4 Hz — ${g.id} (n=${g.n}m, h=${g.h}m) | Hm0=${g.Hm0}m | IG=${g.IG_pct}% | R_IG=${g.R_IG}`, padL + 4, 14);
+      ctx.fillStyle = "#94a3b8"; ctx.fillText("0 s", padL, ch - 7); ctx.fillText("270 s (đầy đủ)", cw - padR - 75, ch - 7);
+    } else if (kind === "psd" && D.signals.swash_psd) {
+      const p = D.signals.swash_psd, xIG = padL + (0.04 / 0.40) * (cw - padL - padR);
+      ctx.fillStyle = "rgba(250,204,21,0.14)"; ctx.fillRect(padL, padT, xIG - padL, ch - padT - padB);
+      plotL(p.G1, -4, 1.6, "#60a5fa", 2.0); plotL(p.G2, -4, 1.6, "#22d3ee", 1.8); plotL(p.G4, -4, 1.6, "#34d399", 1.8); plotL(p.G6, -4, 1.6, "#f43f5e", 2.1);
+      [1, 2, 3].forEach(m => { const xf = padL + (m * 0.09 / 0.40) * (cw - padL - padR); ctx.strokeStyle = "rgba(248,250,252,0.38)"; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(xf, padT); ctx.lineTo(xf, ch - padB); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = "#fde047"; ctx.fillText(m===1?"fp":`${m}fp`, xf + 3, padT + 14); });
+      ctx.fillStyle = "#60a5fa"; ctx.fillText("— G1", padL + 4, 14); ctx.fillStyle = "#22d3ee"; ctx.fillText("— G2", padL + 55, 14); ctx.fillStyle = "#34d399"; ctx.fillText("— G4", padL + 105, 14); ctx.fillStyle = "#f43f5e"; ctx.fillText("— G6 (IG 50%)", padL + 155, 14);
+    } else if (kind === "aem" && D.signals.aem_1503) {
+      const s = D.signals.aem_1503, y0 = padT + 0.5 * (ch - padT - padB);
+      ctx.strokeStyle = "rgba(148,163,184,0.35)"; ctx.beginPath(); ctx.moveTo(padL, y0); ctx.lineTo(cw - padR, y0); ctx.stroke();
+      plotL(s.uc, -0.8, 0.8, "#38bdf8", 2.0); plotL(s.ua, -0.8, 0.8, "#f59e0b", 2.0);
+      ctx.fillStyle = "#38bdf8"; ctx.fillText("— u_c ngang bờ (đo AEM213)", padL + 4, 14);
+    } else if (kind === "era" && D.signals.era5_12m) {
+      const s = D.signals.era5_12m, bw = (cw - padL - padR) / 12;
+      for (let i = 0; i < 12; i++) {
+        const x = padL + i * bw + 6, w = bw - 12, h1 = (s.closed[i] / 100) * (ch - padT - padB), h2 = (s.meand[i] / 100) * (ch - padT - padB);
+        ctx.fillStyle = "#dc2626"; ctx.fillRect(x, ch - padB - h1, w, h1); ctx.fillStyle = "#f97316"; ctx.fillRect(x, ch - padB - h1 - h2, w, h2);
+        ctx.fillStyle = "#cbd5e1"; ctx.fillText(s.mo[i], x + w * 0.25, ch - 7);
+      }
+      ctx.fillStyle = "#f87171"; ctx.fillText("■ Ô rip kín (%)", padL + 4, 14); ctx.fillStyle = "#fb923c"; ctx.fillText("■ Rip uốn khúc (%) — ERA5 24 năm", padL + 135, 14);
+    }
+  };
+
+  // 8. RAYCASTER
+  const raycaster = new THREE.Raycaster(), mouse = new THREE.Vector2();
+  renderer.domElement.addEventListener("pointermove", e => {
+    mouse.x = (e.clientX / window.innerWidth) * 2 - 1; mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    raycaster.setFromCamera(mouse, camera);
+    const hits = raycaster.intersectObject(terrainMesh);
+    if (hits.length > 0) {
+      const pt = hits[0].point, sc = D.scenarios[curScenId], s = sampleGrid(sc, pt.x, pt.z);
+      if (!s) return;
+      const E_r = M.E_mid + pt.x, N_r = M.N_mid - pt.z, h = Math.max(0, sc.wl - s.Z), sp = Math.hypot(s.uE, s.uN);
+      document.getElementById("pt-coord").textContent = `VN-2000: E ${E_r.toFixed(0)} m, N ${N_r.toFixed(0)} m`;
+      document.getElementById("v-wl").textContent = `${sc.wl >= 0 ? "+" : ""}${fmtVi(sc.wl)} m`;
+      document.getElementById("v-h").textContent  = h > 0.05 ? `${fmtVi(h)} m` : "Trên cạn";
+      document.getElementById("v-sp").textContent = h > 0.15 ? `${fmtVi(sp)} m/s` : "—";
+      document.getElementById("v-uc").textContent = h > 0.15 ? `${s.uc >= 0 ? "+" : ""}${fmtVi(s.uc)} m/s` : "—";
+      document.getElementById("v-hs").textContent = h > 0.10 ? `${fmtVi(s.Hs)} m` : "—";
+      document.getElementById("v-dz").textContent = `${s.dz >= 0 ? "+" : ""}${fmtVi(s.dz)} m`;
+      document.getElementById("v-z").textContent  = `${s.Z >= 0 ? "+" : ""}${fmtVi(s.Z)} m`;
+      document.getElementById("v-src").textContent = s.src === 1 ? "Đa tia 0,5 m" : (s.src === 2 ? "LiDAR 1 m" : "Ngoài khơi");
+    }
+  });
+  renderer.domElement.addEventListener("click", e => {
+    if (!cutMode) return;
+    mouse.x = (e.clientX / window.innerWidth) * 2 - 1; mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    raycaster.setFromCamera(mouse, camera);
+    const hits = raycaster.intersectObject(terrainMesh);
+    if (hits.length > 0) { cutPts.push(hits[0].point.clone()); if (cutPts.length === 2) { drawTransectChart(cutPts[0], cutPts[1]); cutPts = []; } }
+  });
+
+  // 9. CAMERA 2D XOAY TỰ DO + LA BÀN + BẬT/TẮT NƯỚC LỘ ĐỊA HÌNH 3D!
+  window.setViewMode = (mode) => {
+    viewMode = mode;
+    document.getElementById("btn-3d").classList.toggle("active", mode === "3d");
+    document.getElementById("btn-2d").classList.toggle("active", mode === "2d");
+    if (mode === "2d") {
+      // Cho phép XOAY TỰ DO quanh trục thẳng đứng trong chế độ 2D!
+      controls.enableRotate = true;
+      controls.minPolarAngle = 0.002;
+      controls.maxPolarAngle = 0.015;
+      const dist = 2150;
+      camera.position.set(controls.target.x, dist, controls.target.z + 22);
+    } else {
+      controls.enableRotate = true;
+      controls.minPolarAngle = 0.05;
+      controls.maxPolarAngle = Math.PI * 0.482;
+      flyTo("site");
+    }
+    controls.update();
+  };
+
+  window.setHeading = (deg) => {
+    const rad = deg * Math.PI / 180.0;
+    const off = camera.position.clone().sub(controls.target);
+    const horiz = Math.max(20, Math.hypot(off.x, off.z));
+    camera.position.set(controls.target.x + horiz * Math.sin(rad), camera.position.y, controls.target.z + horiz * Math.cos(rad));
+    controls.update();
+  };
+  window.rotateStep = (dDeg) => {
+    const off = camera.position.clone().sub(controls.target);
+    const cur = Math.atan2(off.x, off.z) * 180.0 / Math.PI;
+    setHeading(cur + dDeg);
+  };
+
+  window.flyTo = (where) => {
+    viewMode = "3d";
+    controls.minPolarAngle = 0.05; controls.maxPolarAngle = Math.PI * 0.482; controls.enableRotate = true;
+    document.getElementById("btn-3d").classList.add("active"); document.getElementById("btn-2d").classList.remove("active");
+    if (where === "wide")         { camera.position.set(1650, 740, 1380); controls.target.set(0, 0, 0); }
+    else if (where === "site")    { camera.position.set(450, 180, 360);   controls.target.set(-55, 8, -20); }
+    else if (where === "stations"){ camera.position.set(1500, 520, 440);  controls.target.set(360, 0, -40); }
+    else if (where === "city")    { camera.position.set(220, 118, 250);   controls.target.set(-220, 26, -70); }
+    controls.update();
+  };
+
+  function applyWaterVisibility() {
+    waterMesh.visible = showWater;
+    stLines.visible = showWater && document.getElementById("chk-streaks").checked;
+    document.getElementById("chk-water").checked = showWater;
+    const btn = document.getElementById("btn-water-top");
+    btn.textContent = showWater ? "💧 Tắt nước (Lộ địa hình)" : "🏔 Đang lộ địa hình 3D (Bật nước)";
+    btn.classList.toggle("active", showWater);
+    btn.classList.toggle("warn", !showWater);
+    // Khi tắt nước, tự động nâng tỉ lệ Z lên ×3.0 (hoặc giữ nguyên nếu đã cao) & cập nhật địa hình trần sắc nét!
+    if (!showWater && terrainMode === "uav4k") {
+      setTerrainMode("dem_t2");
+    } else {
+      updateTerrainGeometry();
+      updateColorbar(D.scenarios[curScenId]);
+    }
+  }
+  window.toggleWaterTop = () => { showWater = !showWater; applyWaterVisibility(); };
+  document.getElementById("chk-water").addEventListener("change", e => { showWater = e.target.checked; applyWaterVisibility(); });
+
+  function setTerrainMode(mode) {
+    terrainMode = mode;
+    document.getElementById("sel-terrain").value = mode;
+    terrainMat.map = terrainTextures[mode] || terrainTextures.uav4k;
+    terrainMat.needsUpdate = true;
+    activeZ4 = (mode === "dem_t1") ? D.Z4_t1 : D.Z4;
+    updateTerrainGeometry();
+    updateColorbar(D.scenarios[curScenId]);
+  }
+  document.getElementById("sel-terrain").addEventListener("change", e => {
+    setTerrainMode(e.target.value);
+    if (e.target.value !== "uav4k" && showWater) { showWater = false; applyWaterVisibility(); }
+  });
+
+  const rescueGroup = new THREE.Group(); scene.add(rescueGroup); let swimmers = [];
+  window.launchRescueSim = () => {
+    while (rescueGroup.children.length) rescueGroup.remove(rescueGroup.children[0]);
+    const site = D.channels.find(c => c.is_site) || D.channels[0];
+    swimmers = [
+      { mode: "drifter",  col: 0xfacc15, x: D.drifter[0][0], z: D.drifter[0][1], stam: 100, pts: [] },
+      { mode: "against",  col: 0xef4444, x: site.x - 10, z: site.z, stam: 100, pts: [] },
+      { mode: "parallel", col: 0x22c55e, x: site.x - 10, z: site.z, stam: 100, pts: [] },
+    ];
+    swimmers.forEach(sw => {
+      sw.mesh = new THREE.Mesh(new THREE.SphereGeometry(4.6, 14, 14), new THREE.MeshBasicMaterial({ color: sw.col }));
+      sw.line = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: sw.col }));
+      rescueGroup.add(sw.mesh, sw.line);
+    });
+    flyTo("site");
+  };
+
+  function setScenario(id) {
+    curScenId = id; const sc = D.scenarios[id];
+    document.getElementById("sel-scen").value = id;
+    document.getElementById("scen-title").textContent = `MỸ KHÊ DIGITAL TWIN — ${sc.name} (Hs ${sc.Hs} m, Tp ${sc.Tp} s)`;
+    document.getElementById("scen-desc").textContent = sc.desc;
+    ["b-mod", "b-mod2", "b-mod3"].forEach(bi => document.getElementById(bi).textContent = sc.model);
+    const al = document.getElementById("scen-alert"); al.textContent = sc.alert; al.style.background = sc.acol;
+    document.querySelectorAll("#dock [data-sc]").forEach(b => b.classList.toggle("active", b.dataset.sc === id));
+    showRain = !!sc.rain; rainLines.visible = showRain;
+    document.getElementById("btn-rain").classList.toggle("active", showRain);
+    if (id === "SWAN_1503") { colorMode = "hs"; document.getElementById("sel-color").value = "hs"; }
+    else if (id === "XB_NE_20h") { colorMode = "morpho"; document.getElementById("sel-color").value = "morpho"; }
+    else if (colorMode === "morpho" || colorMode === "hs") { colorMode = "speed"; document.getElementById("sel-color").value = "speed"; }
+    rebuildWaterSurface();
+  }
+  document.querySelectorAll("#dock [data-sc]").forEach(b => b.addEventListener("click", () => setScenario(b.dataset.sc)));
+  document.getElementById("sel-scen").addEventListener("change", e => setScenario(e.target.value));
+  document.getElementById("sel-color").addEventListener("change", e => { colorMode = e.target.value; if (!showWater) { showWater = true; applyWaterVisibility(); } rebuildWaterSurface(); });
+  document.getElementById("sel-mesh").addEventListener("change", e => {
+    const v = e.target.value;
+    meshGroups.swan.visible   = (v === "swan"   || v === "all");
+    meshGroups.xbeach.visible = (v === "xbeach" || v === "all");
+    meshGroups.swash.visible  = (v === "swash"  || v === "all");
+  });
+
+  window.toggleRain = () => { showRain = !showRain; rainLines.visible = showRain; document.getElementById("btn-rain").classList.toggle("active", showRain); };
+  window.toggleOrbit = () => { autoOrbit = !autoOrbit; document.getElementById("btn-orbit").classList.toggle("active", autoOrbit); };
+  window.toggleCard = id => document.getElementById(id).classList.toggle("collapsed");
+
+  window.setTOD = (mode, btn) => {
+    curTOD = mode;
+    document.querySelectorAll(".tod-btn").forEach(b => b.classList.remove("active"));
+    if (btn) btn.classList.add("active");
+    const c = {
+      dawn:   { top: 0x1e3a8a, mid: 0x60a5fa, hor: 0xfdba74, sun: [0.85,0.22,-0.3], sc: 0xfb923c, hi: 0.78, si: 1.00, st: 0.0, cl: 0.7 },
+      day:    { top: 0x1e40af, mid: 0x60a5fa, hor: 0xdbeafe, sun: [0.55,0.38,-0.45], sc: 0xfff7ed, hi: 0.90, si: 1.25, st: 0.0, cl: 0.62 },
+      sunset: { top: 0x312e81, mid: 0xc2410c, hor: 0xfdba74, sun: [-0.7,0.16,-0.4], sc: 0xf97316, hi: 0.65, si: 1.00, st: 0.1, cl: 0.75 },
+      dusk:   { top: 0x0f172a, mid: 0x1e3a8a, hor: 0x475569, sun: [-0.8,0.08,-0.3], sc: 0x93c5fd, hi: 0.48, si: 0.52, st: 0.4, cl: 0.4 },
+      night:  { top: 0x020617, mid: 0x0b1526, hor: 0x1e293b, sun: [0.3,0.45,-0.5], sc: 0x60a5fa, hi: 0.36, si: 0.32, st: 1.0, cl: 0.2 },
+    }[mode];
+    skyUniforms.topColor.value.setHex(c.top); skyUniforms.midColor.value.setHex(c.mid); skyUniforms.horizColor.value.setHex(c.hor);
+    skyUniforms.sunDir.value.set(...c.sun).normalize(); skyUniforms.sunColor.value.setHex(c.sc);
+    skyUniforms.starAmt.value = c.st; skyUniforms.cloudAmt.value = c.cl;
+    scene.fog.color.setHex(c.hor); hemiLight.intensity = c.hi;
+    sunLight.position.set(c.sun[0] * 950, Math.max(200, c.sun[1] * 950), c.sun[2] * 950);
+    sunLight.color.setHex(c.sc); sunLight.intensity = c.si;
+  };
+
+  document.getElementById("chk-streaks").addEventListener("change", e => stLines.visible = showWater && e.target.checked);
+  document.getElementById("chk-waves").addEventListener("change", e => showWaves = e.target.checked);
+  document.getElementById("chk-wind").addEventListener("change", e => windLines.visible = e.target.checked);
+  document.getElementById("chk-bldg").addEventListener("change", e => bldgGroup.visible = e.target.checked);
+  document.getElementById("chk-props").addEventListener("change", e => propsGroup.visible = e.target.checked);
+  document.getElementById("chk-field").addEventListener("change", e => fieldGroup.visible = e.target.checked);
+  document.getElementById("chk-vgauges").addEventListener("change", e => vgGroup.visible = e.target.checked);
+  document.getElementById("sl-count").addEventListener("input", e => { streakCount = +e.target.value; document.getElementById("o-count").textContent = streakCount; });
+  document.getElementById("sl-bright").addEventListener("input", e => { streakBright = +e.target.value; document.getElementById("o-bright").textContent = "×" + fmtVi(streakBright, 1); });
+  document.getElementById("sl-speed").addEventListener("input", e => { streakSpeed = +e.target.value; document.getElementById("o-speed").textContent = "×" + fmtVi(streakSpeed, 1); });
+  document.getElementById("sl-z").addEventListener("input", e => {
+    zScale = +e.target.value; document.getElementById("o-z").textContent = "×" + fmtVi(zScale, 1);
+    updateTerrainGeometry();
+    bldgGroup.position.y = (zScale - 1.5) * 3.6;
+    propsGroup.position.y = (zScale - 1.5) * 2.5;
+    rebuildWaterSurface();
+  });
+
+  setScenario(curScenId); flyTo("site");
+
+  const projV = new THREE.Vector3(); let frameCnt = 0;
+  function animate() {
+    requestAnimationFrame(animate);
+    const tSec = performance.now() * 0.001;
+    skyUniforms.uTime.value = tSec;
+    const sc = D.scenarios[curScenId], vmax = sc.v_p995 || 0.80, yBase = sc.wl * zScale + 0.35;
+    controls.autoRotate = autoOrbit; controls.autoRotateSpeed = 0.50;
+
+    // Cập nhật kim la bàn & bản đồ con (mỗi 4 khung hình)
+    const offCam = camera.position.clone().sub(controls.target);
+    const headingDeg = Math.atan2(offCam.x, offCam.z) * 180.0 / Math.PI;
+    document.getElementById("compass-needle").style.transform = `rotate(${headingDeg.toFixed(1)}deg)`;
+    if (frameCnt % 4 === 0) drawMinimap();
+
+    if (showWater && showWaves && (frameCnt % 2 === 0)) {
+      const pos = watGeo.attributes.position.array, col = watGeo.attributes.color.array;
+      const thR = sc.theta * Math.PI / 180.0, kx = 0.088 * Math.cos(thR), kz = 0.088 * Math.sin(thR);
+      const om = 2.0 * Math.PI / Math.max(4.0, sc.Tp * 0.58), amp = Math.min(0.32, sc.Hs * 0.10 * zScale);
+      for (let j = 0; j < nN; j++) for (let i = 0; i < nE; i++) {
+        const k = j * nE + i, x = pos[3 * k], z = pos[3 * k + 2], qb = sc.Qb[j][i];
+        const hLoc = Math.max(0.0, sc.wl - D.Z[j][i]);
+        const crest = Math.sin(kx * x + kz * z + om * tSec);
+        const zTer = calcTerY4(Math.min(nN4 - 1, j * 2), Math.min(nE4 - 1, i * 2));
+        pos[3 * k + 1] = Math.max(zTer + 0.42, yBase + amp * crest * Math.min(1.0, Math.max(0, hLoc - 0.35) / 2.2));
+        const foam = Math.max(0, qb * (0.42 + 0.58 * Math.max(0, crest))) * (curTOD === "night" ? 0.50 : 0.80);
+        col[3 * k]     = baseWaterCol[3 * k]     * (1 - foam) + 0.96 * foam;
+        col[3 * k + 1] = baseWaterCol[3 * k + 1] * (1 - foam) + 0.98 * foam;
+        col[3 * k + 2] = baseWaterCol[3 * k + 2] * (1 - foam) + 1.00 * foam;
+      }
+      watGeo.attributes.position.needsUpdate = true; watGeo.attributes.color.needsUpdate = true;
+    }
+
+    if (stLines.visible) {
+      const dtStep = 0.048 * Math.max(0.55, streakSpeed), advK = 52.0, rec = (frameCnt % 2 === 0);
+      const nb = (curTOD === "night") ? 1.65 : (curTOD === "dusk" ? 1.35 : 1.05);
+      for (let i = 0; i < MAX_N; i++) {
+        const sb = i * (T_HIST - 1) * 6;
+        if (i >= streakCount) { for (let k = 0; k < T_HIST - 1; k++) stPos[sb + k * 6] = stPos[sb + k * 6 + 3] = 99999; continue; }
+        const b0 = i * T_HIST * 3; life_buf[i] -= dtStep;
+        let x = H_buf[b0], z = H_buf[b0 + 2]; const s = sampleGrid(sc, x, z);
+        if (!s || (sc.wl - s.Z) <= 0.22 || life_buf[i] <= 0) { spawnComet(i, sc); continue; }
+        const sp = Math.hypot(s.uE, s.uN); x += s.uE * advK * dtStep; z -= s.uN * advK * dtStep;
+        if (rec) for (let k = T_HIST - 1; k > 0; k--) { const a = b0 + k * 3, c = a - 3; H_buf[a] = H_buf[c]; H_buf[a + 1] = H_buf[c + 1]; H_buf[a + 2] = H_buf[c + 2]; }
+        H_buf[b0] = x; H_buf[b0 + 1] = yBase + 1.25; H_buf[b0 + 2] = z;
+        const rgb = cometColor(sp / vmax), fade = Math.min(1, life_buf[i] / 1.2) * (0.28 + 0.72 * (sp / vmax)) * streakBright * nb * 0.62;
+        for (let k = 0; k < T_HIST - 1; k++) {
+          const o = sb + k * 6, a = b0 + k * 3, c = a + 3;
+          const w0 = Math.pow(1 - k / (T_HIST - 1), 1.8) * fade, w1 = Math.pow(1 - (k + 1) / (T_HIST - 1), 1.8) * fade;
+          stPos[o] = H_buf[a]; stPos[o + 1] = H_buf[a + 1]; stPos[o + 2] = H_buf[a + 2];
+          stPos[o + 3] = H_buf[c]; stPos[o + 4] = H_buf[c + 1]; stPos[o + 5] = H_buf[c + 2];
+          stCol[o] = rgb[0] * w0; stCol[o + 1] = rgb[1] * w0; stCol[o + 2] = rgb[2] * w0;
+          stCol[o + 3] = rgb[0] * w1; stCol[o + 4] = rgb[1] * w1; stCol[o + 5] = rgb[2] * w1;
+        }
+      }
+      stGeo.attributes.position.needsUpdate = true; stGeo.attributes.color.needsUpdate = true;
+    }
+
+    if (windLines.visible) {
+      const wp = wGeo.attributes.position.array, vx = -sc.wind * 0.45, vz = (sc.theta < 0 ? 1 : -1) * sc.wind * 0.18;
+      for (let i = 0; i < N_WIND; i++) {
+        const d = wData[i]; d.x += vx; d.z += vz;
+        if (d.x < -1300) d.x = 1300; if (d.z > 1400) d.z = -1400; if (d.z < -1400) d.z = 1400;
+        wp[i * 6] = d.x; wp[i * 6 + 1] = d.y; wp[i * 6 + 2] = d.z;
+        wp[i * 6 + 3] = d.x - vx * 9; wp[i * 6 + 4] = d.y; wp[i * 6 + 5] = d.z - vz * 9;
+      }
+      wGeo.attributes.position.needsUpdate = true;
+    }
+    if (rainLines.visible) {
+      const rp = rGeo.attributes.position.array;
+      for (let i = 0; i < N_RAIN; i++) {
+        const d = rData[i]; d.y -= 14.0; d.x -= 2.2;
+        if (d.y < 0) { d.y = 450; d.x = (Math.random() - 0.5) * 2000; }
+        rp[i * 6] = d.x; rp[i * 6 + 1] = d.y; rp[i * 6 + 2] = d.z;
+        rp[i * 6 + 3] = d.x + 1.5; rp[i * 6 + 4] = d.y + 16; rp[i * 6 + 5] = d.z;
+      }
+      rGeo.attributes.position.needsUpdate = true;
+    }
+
+    swimmers.forEach(sw => {
+      const s = sampleGrid(sc, sw.x, sw.z);
+      if (s && (sc.wl - s.Z) > 0.20 && sw.stam > 0) {
+        let usE = 0, usN = 0;
+        if (sw.mode === "against") { usE = -0.36; sw.stam = Math.max(0, sw.stam - 0.30); }
+        else if (sw.mode === "parallel") { if (s.uc > 0.05) { usN = -0.40; sw.stam = Math.max(0, sw.stam - 0.14); } else { usE = -0.38; sw.stam = Math.max(0, sw.stam - 0.10); } }
+        sw.x += (s.uE + usE) * 0.55; sw.z -= (s.uN + usN) * 0.55;
+        sw.pts.push(new THREE.Vector3(sw.x, yBase + 2.4, sw.z)); if (sw.pts.length > 280) sw.pts.shift();
+        sw.line.geometry.setFromPoints(sw.pts);
+      }
+      sw.mesh.position.set(sw.x, yBase + 3.2, sw.z);
+    });
+
+    const showFeat = document.getElementById("chk-labels").checked;
+    const showFld  = document.getElementById("chk-field").checked;
+    const showVg   = document.getElementById("chk-vgauges").checked;
+    const placed = [];
+    labelItems.forEach(it => {
+      if ((it.feat && !showFeat) || (it.field && !showFld) || (it.vg && !showVg)) { it.el.style.display = "none"; return; }
+      projV.set(it.x, it.y, it.z).project(camera);
+      if (projV.z > 1 || Math.abs(projV.x) > 0.98 || Math.abs(projV.y) > 0.96) { it.el.style.display = "none"; return; }
+      const sx = (projV.x * 0.5 + 0.5) * window.innerWidth, sy = (-projV.y * 0.5 + 0.5) * window.innerHeight;
+      let hit = false;
+      for (let p of placed) { if (Math.abs(sx - p[0]) < 112 && Math.abs(sy - p[1]) < 28) { hit = true; break; } }
+      if (hit) { it.el.style.display = "none"; return; }
+      placed.push([sx, sy]);
+      it.el.style.display = "block"; it.el.style.left = sx + "px"; it.el.style.top = sy + "px";
+    });
+
+    frameCnt++; controls.update(); renderer.render(scene, camera);
+  }
+  animate();
+
+  window.addEventListener("resize", () => {
+    camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+})();
+</script>
+<div id="nhanTinCay" style="position:fixed;left:50%;bottom:54px;transform:translateX(-50%);z-index:60;max-width:760px;padding:4px 12px;border-radius:14px;background:rgba(15,23,42,.78);border:1px solid rgba(250,204,21,.45);color:#fde68a;font:11px/1.35 system-ui,Segoe UI,sans-serif;text-align:center;pointer-events:none">Bản trình diễn nghiên cứu · Đới sóng đổ (cách bờ 0–200 m) chưa có số đo đáy: địa hình ở dải này là nội suy · Trường dòng/sóng là mô phỏng minh hoạ, chưa kiểm định độc lập · Không thay thế cảnh báo chính thức</div>
+</body>
+</html>
